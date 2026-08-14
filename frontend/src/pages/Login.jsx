@@ -35,7 +35,7 @@ export default function Login() {
         <form onSubmit={onSubmit}>
           <div className="field">
             <label>Email</label>
-            <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="compliance@company.com" required />
+            <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" required />
           </div>
           <div className="field">
             <label>Password</label>
@@ -45,10 +45,6 @@ export default function Login() {
             {busy ? "Signing in…" : "Sign In"}
           </button>
         </form>
-        <div className="alert alert-info" style={{ marginTop: 16 }}>
-          <strong>Demo accounts</strong> (all passwords: password123)<br />
-          admin@company.com · compliance@company.com · legal@company.com · marketing@company.com
-        </div>
       </div>
     </div>
   );
