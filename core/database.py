@@ -177,11 +177,26 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, is_read);
         """)
 
+    _migrate(db_path_cols=True)
+
     # Create default admin if no users exist
     with get_db() as db:
         count = db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
         if count == 0:
             _create_default_users(db)
+
+
+def _migrate(db_path_cols: bool = True):
+    """Additive column migrations. SQLite has no ADD COLUMN IF NOT EXISTS."""
+    with get_db() as db:
+        cols = {r["name"] for r in db.execute("PRAGMA table_info(submissions)").fetchall()}
+        if "analysis_error" not in cols:
+            db.execute("ALTER TABLE submissions ADD COLUMN analysis_error TEXT DEFAULT ''")
+
+
+def set_analysis_error(submission_id: str, message: str):
+    with get_db() as db:
+        db.execute("UPDATE submissions SET analysis_error=? WHERE id=?", (message, submission_id))
 
 
 def _create_default_users(db):
@@ -242,7 +257,7 @@ def get_users(company: Optional[str] = None) -> list:
 
 def create_submission(title, document_text, document_name, doc_type, product,
                        channel, submitted_by, company, regulations,
-                       run_conflict=True, priority="normal") -> str:
+                       run_conflict=True, priority="normal", status="pending") -> str:
     import uuid
     sid = str(uuid.uuid4())
     with get_db() as db:
@@ -251,7 +266,7 @@ def create_submission(title, document_text, document_name, doc_type, product,
                channel,submitted_by,company,status,priority,regulations,run_conflict,submitted_at)
                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (sid, title, document_text, document_name, doc_type, product,
-             channel, submitted_by, company, "pending", priority,
+             channel, submitted_by, company, status, priority,
              json.dumps(regulations), 1 if run_conflict else 0, _now())
         )
     return sid

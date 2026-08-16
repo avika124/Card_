@@ -17,6 +17,7 @@ export default function Submit() {
   const [selectedRegs, setSelectedRegs] = useState({});
   const [runConflict, setRunConflict] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
 
@@ -46,6 +47,7 @@ export default function Submit() {
       return;
     }
     setBusy(true);
+    setElapsed(0);
     try {
       const form = new FormData();
       form.append("title", title);
@@ -58,8 +60,33 @@ export default function Submit() {
       if (method === "text") form.append("text", text);
       else form.append("file", file);
 
-      const data = await api.postForm("/submissions", form);
-      setResult(data);
+      // Returns as soon as the row exists; analysis runs server-side.
+      const { id } = await api.postForm("/submissions", form);
+
+      const started = Date.now();
+      const TIMEOUT_MS = 5 * 60 * 1000;
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 3000));
+        setElapsed(Math.round((Date.now() - started) / 1000));
+
+        let s;
+        try {
+          s = await api.get(`/submissions/${id}/status`);
+        } catch {
+          continue; // transient network blip — keep polling
+        }
+
+        if (s.status === "failed") throw new Error(s.error || "Analysis failed.");
+        if (s.done) {
+          setResult({ id, summary: s });
+          break;
+        }
+        if (Date.now() - started > TIMEOUT_MS) {
+          throw new Error(
+            "Analysis is taking longer than expected. It may still finish — check My Submissions in a few minutes."
+          );
+        }
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -68,13 +95,12 @@ export default function Submit() {
   }
 
   if (result) {
-    const findingCount = result.result.findings?.length || 0;
-    const conflictCount = result.result.conflict_check?.conflicts?.length || 0;
+    const { finding_count = 0, conflict_count = 0, overall_risk = "?" } = result.summary || {};
     return (
       <div>
         <h2>✅ Submitted!</h2>
         <div className="alert alert-success">
-          {findingCount} regulatory findings, {conflictCount} conflicts. Overall risk: {(result.result.overall_risk || "?").toUpperCase()}
+          {finding_count} regulatory findings, {conflict_count} conflicts. Overall risk: {String(overall_risk).toUpperCase()}
         </div>
         <div className="row">
           <button className="btn-primary" onClick={() => navigate(`/submissions/${result.id}`)}>View full results →</button>
@@ -161,8 +187,16 @@ export default function Submit() {
         </div>
 
         <button className="btn-primary" type="submit" disabled={busy}>
-          {busy ? "Running compliance analysis… 30–60 seconds" : "🔍 Submit for Analysis"}
+          {busy
+            ? `Analyzing… ${elapsed}s elapsed (typically 60–120s)`
+            : "🔍 Submit for Analysis"}
         </button>
+        {busy && (
+          <p className="muted" style={{ marginTop: 8 }}>
+            Running server-side against {Object.values(selectedRegs).filter(Boolean).length} regulations.
+            Safe to leave this page — results appear under My Submissions when finished.
+          </p>
+        )}
       </form>
     </div>
   );

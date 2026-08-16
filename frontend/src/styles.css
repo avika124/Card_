@@ -143,6 +143,8 @@ h1, h2, h3 {
 .badge-rejected { background: #ffcccc; color: #c00000; }
 .badge-escalated { background: #fff2cc; color: #bf8f00; }
 .badge-in_review { background: #f3e5f5; color: #6a1b9a; }
+.badge-analyzing { background: #e0f2f1; color: #00695c; }
+.badge-failed { background: #ffcccc; color: #c00000; }
 
 .finding-row {
   border-left: 4px solid var(--border);
