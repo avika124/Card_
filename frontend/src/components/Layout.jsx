@@ -46,6 +46,7 @@ export default function Layout() {
         <NavLink to="/reg-monitor" className={({ isActive }) => `nav-btn${isActive ? " active" : ""}`}>🛰️ Reg Monitor</NavLink>
         {canReview && (
           <>
+            <NavLink to="/revenue" className={({ isActive }) => `nav-btn${isActive ? " active" : ""}`}>💵 Revenue Analysis</NavLink>
             <NavLink to="/analytics" className={({ isActive }) => `nav-btn${isActive ? " active" : ""}`}>📈 Analytics</NavLink>
             <NavLink to="/audit-log" className={({ isActive }) => `nav-btn${isActive ? " active" : ""}`}>📜 Audit Log</NavLink>
           </>

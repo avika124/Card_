@@ -13,6 +13,7 @@ import ReviewDetail from "./pages/ReviewDetail";
 import CompanyMemory from "./pages/CompanyMemory";
 import TrainRegulations from "./pages/TrainRegulations";
 import RegMonitor from "./pages/RegMonitor";
+import Revenue from "./pages/Revenue";
 import Analytics from "./pages/Analytics";
 import AuditLog from "./pages/AuditLog";
 import Settings from "./pages/Settings";
@@ -41,6 +42,7 @@ export default function App() {
             <Route path="/company-memory" element={<CompanyMemory />} />
             <Route path="/train-regulations" element={<TrainRegulations />} />
             <Route path="/reg-monitor" element={<RegMonitor />} />
+            <Route path="/revenue" element={<ProtectedRoute roles={REVIEW_ROLES}><Revenue /></ProtectedRoute>} />
             <Route path="/analytics" element={<ProtectedRoute roles={REVIEW_ROLES}><Analytics /></ProtectedRoute>} />
             <Route path="/audit-log" element={<ProtectedRoute roles={REVIEW_ROLES}><AuditLog /></ProtectedRoute>} />
             <Route path="/settings" element={<ProtectedRoute roles={["admin"]}><Settings /></ProtectedRoute>} />

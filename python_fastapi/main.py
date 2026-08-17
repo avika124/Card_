@@ -32,6 +32,7 @@ from python_fastapi.routers import (
     notifications as notifications_router,
     audit as audit_router,
     settings as settings_router,
+    revenue as revenue_router,
 )
 
 app = FastAPI(title="ComplyLine Compliance Platform API", version="1.0.0")
@@ -64,3 +65,4 @@ app.include_router(analytics_router.router)
 app.include_router(notifications_router.router)
 app.include_router(audit_router.router)
 app.include_router(settings_router.router)
+app.include_router(revenue_router.router)

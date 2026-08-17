@@ -11,6 +11,7 @@ Run:
 """
 
 import os
+import re
 import sys
 import hashlib
 import argparse
@@ -46,22 +47,73 @@ DEFAULT_WATCHES = [
 ]
 
 
-def _fetch_text(url: str) -> str:
+def _fetch_text(url: str, retries: int = 2):
+    """Fetch a page and extract its main text.
+
+    Returns (text, error). error is None on success. A network/HTTP failure, or
+    a 200 that yields almost no text (JavaScript-rendered page or a bot block),
+    returns a non-None error string so the caller can surface it instead of
+    silently treating a broken fetch as "nothing changed".
+    """
+    last_exc = None
+    for attempt in range(retries + 1):
+        try:
+            resp = requests.get(url, headers=HEADERS, timeout=25)
+            resp.raise_for_status()
+            break
+        except requests.exceptions.RequestException as e:
+            last_exc = e
+            if attempt < retries:
+                time.sleep(2 ** attempt)  # 1s, 2s backoff
+    else:
+        return "", f"fetch failed after {retries + 1} attempts: {last_exc}"
+
     try:
-        resp = requests.get(url, headers=HEADERS, timeout=20)
-        resp.raise_for_status()
         soup = BeautifulSoup(resp.text, "html.parser")
-        for tag in soup.find_all(["script", "style", "nav", "footer", "aside"]):
+        for tag in soup.find_all(["script", "style", "nav", "footer", "aside", "header"]):
             tag.decompose()
         main = soup.find("main") or soup.find("article") or soup.body or soup
-        return main.get_text(separator="\n", strip=True)[:50000]
+        text = main.get_text(separator="\n", strip=True)[:50000]
     except Exception as e:
-        print(f"  Fetch error {url}: {e}")
-        return ""
+        return "", f"parse failed: {e}"
+
+    if len(text.strip()) < 200:
+        return text, ("returned almost no text — the page is likely JavaScript-rendered "
+                      "or blocking the monitor; content cannot be tracked reliably")
+    return text, None
+
+
+# Volatile fragments that change without the underlying rule changing. Stripping
+# them before hashing stops cosmetic edits (a footer date, a "last reviewed"
+# line) from firing false "regulatory change" alerts.
+_VOLATILE_PATTERNS = [
+    re.compile(r"\b\d{4}-\d{2}-\d{2}\b"),                          # 2026-01-31
+    re.compile(r"\b\d{1,2}/\d{1,2}/\d{2,4}\b"),                    # 1/31/2026
+    re.compile(r"\b(?:january|february|march|april|may|june|july|august|"
+               r"september|october|november|december)\s+\d{1,2},?\s+\d{4}\b", re.I),
+    re.compile(r"\b(?:page )?last (?:updated|reviewed|modified)[^\n]*", re.I),
+]
+
+
+def _normalize(text: str) -> str:
+    """Canonicalize page text for change detection: lowercase, drop dates and
+    'last updated' lines, collapse whitespace. Substantive rule changes survive
+    this; cosmetic churn does not."""
+    t = text.lower()
+    for pat in _VOLATILE_PATTERNS:
+        t = pat.sub("", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+# Bump when the hashing scheme changes. A stored hash without this prefix was
+# computed by an older scheme, so it cannot be compared to a new one — the
+# caller re-baselines instead of alerting, so a scheme change never fires a
+# spurious "regulatory change" alert across every watched source at once.
+_HASH_SCHEME = "v2"
 
 
 def _hash(text: str) -> str:
-    return hashlib.md5(text.encode()).hexdigest()
+    return f"{_HASH_SCHEME}:" + hashlib.md5(_normalize(text).encode()).hexdigest()
 
 
 def _notify_users(company: str, regulation: str, source_name: str, url: str):
@@ -81,19 +133,58 @@ def _notify_users(company: str, regulation: str, source_name: str, url: str):
             )
 
 
-def check_watch(watch: dict) -> bool:
-    """Check one watch entry. Returns True if changed."""
+def _notify_fetch_problem(company: str, regulation: str, source_name: str, url: str, error: str):
+    """Tell compliance staff a source could NOT be checked. A monitoring gap is
+    itself actionable — it must never be silent."""
+    users = get_users(company)
+    for user in users:
+        if user["role"] in ("compliance", "legal", "admin"):
+            create_notification(
+                user_id=user["id"],
+                ntype="reg_monitor_error",
+                title=f"⚠️ Monitoring gap — {regulation.upper()}",
+                message=(
+                    f"Could not check {source_name}: {error}. This source is NOT being "
+                    f"monitored until it is reachable again — verify it manually."
+                ),
+                link=url,
+            )
+
+
+def check_watch(watch: dict) -> str:
+    """Check one watch entry. Returns 'changed' | 'unchanged' | 'baseline' | 'error'."""
     url = watch["source_url"]
     print(f"  Checking [{watch['regulation'].upper()}] {watch['source_name']}…")
 
-    text = _fetch_text(url)
-    if not text:
-        return False
+    text, error = _fetch_text(url)
+    if error:
+        print(f"  ⚠ FETCH PROBLEM: {error}")
+        _notify_fetch_problem(watch["company"], watch["regulation"], watch["source_name"], url, error)
+        log_action(
+            user_id="system", user_email="monitor@system",
+            action="regulatory_monitor_fetch_error",
+            entity_type="reg_watch", entity_id=watch["id"],
+            detail=f"{watch['source_name']}: {error}",
+        )
+        return "error"
 
-    new_hash = _hash(text)
+    new_hash = _hash(text)  # _hash normalizes first, so cosmetic churn is ignored
     old_hash = watch.get("last_content_hash", "")
 
-    if old_hash and new_hash != old_hash:
+    if not old_hash:
+        print("  ⚪ First check — baseline recorded")
+        update_watch_hash(watch["id"], new_hash)
+        return "baseline"
+
+    # A stored hash from an older scheme can't be compared to a new one. Re-baseline
+    # silently rather than alerting — otherwise a scheme change would fire a false
+    # "regulatory change" alert for every watched source on the first run after deploy.
+    if not old_hash.startswith(f"{_HASH_SCHEME}:"):
+        print("  ⚪ Hash scheme upgraded — re-baselining (no alert)")
+        update_watch_hash(watch["id"], new_hash)
+        return "baseline"
+
+    if new_hash != old_hash:
         print(f"  🔴 CHANGE DETECTED: {watch['source_name']}")
         update_watch_hash(watch["id"], new_hash)
         _notify_users(watch["company"], watch["regulation"], watch["source_name"], url)
@@ -101,16 +192,13 @@ def check_watch(watch: dict) -> bool:
             user_id="system", user_email="monitor@system",
             action="regulatory_change_detected",
             entity_type="reg_watch", entity_id=watch["id"],
-            detail=f"{watch['source_name']} changed"
+            detail=f"{watch['source_name']} changed",
         )
-        return True
-    else:
-        if not old_hash:
-            print(f"  ⚪ First check — baseline recorded")
-        else:
-            print(f"  ✅ No change")
-        update_watch_hash(watch["id"], new_hash)
-        return False
+        return "changed"
+
+    print("  ✅ No change")
+    update_watch_hash(watch["id"], new_hash)
+    return "unchanged"
 
 
 def run_once(company: Optional[str] = None) -> dict:
@@ -137,11 +225,14 @@ def run_once(company: Optional[str] = None) -> dict:
         print(f"\n[{co}] Checking {len(watches)} regulatory sources…")
         for watch in watches:
             try:
-                changed = check_watch(watch)
-                results["checked"] += 1
-                if changed:
-                    results["changed"] += 1
-                time.sleep(1.5)  # polite delay
+                status = check_watch(watch)
+                if status == "error":
+                    results["errors"] += 1
+                else:
+                    results["checked"] += 1
+                    if status == "changed":
+                        results["changed"] += 1
+                time.sleep(1.5)  # polite delay between requests
             except Exception as e:
                 print(f"  Error: {e}")
                 results["errors"] += 1
