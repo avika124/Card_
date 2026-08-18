@@ -10,7 +10,7 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: FRONTEND_ORIGIN
-        value: https://your-frontend.vercel.app
+        value: https://card-compliance.vercel.app
       - key: DATA_DIR
         value: /var/data
       - key: MODEL

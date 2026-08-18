@@ -37,10 +37,15 @@ from python_fastapi.routers import (
 
 app = FastAPI(title="ComplyLine Compliance Platform API", version="1.0.0")
 
-_origins = os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173").split(",")
+_origins = [o.strip() for o in os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_origins,
+    # Also allow Vercel preview deployments (card-compliance-*.vercel.app) so a
+    # per-commit preview URL doesn't get blocked. The production alias must still
+    # be listed explicitly in FRONTEND_ORIGIN.
+    allow_origin_regex=r"https://.*\.vercel\.app",
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
