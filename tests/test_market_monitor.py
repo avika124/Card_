@@ -1,12 +1,9 @@
 """Tests for the live competitor-pricing feed (no network: pages are fixtures)."""
-import os
-import tempfile
 from datetime import datetime, timedelta, timezone
 
-os.environ.setdefault("DATA_DIR", tempfile.mkdtemp(prefix="complyline-test-"))
-
-from monitor import market_monitor as mm  # noqa: E402
-from rag.revenue_optimizer import TIERS, analyze  # noqa: E402
+import tests.support  # noqa: F401  (sets the test data directory before the app is imported)
+from monitor import market_monitor as mm
+from rag.revenue_optimizer import TIERS, analyze
 
 PAD = " Lorem ipsum dolor sit amet. " * 30
 

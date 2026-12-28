@@ -1,0 +1,156 @@
+"""Shared test plumbing (imported by conftest.py and by the tests).
+
+The tests drive the real HTTP API. Everything that depends on how the backend
+is built lives in this file, so the tests themselves stay the same when the
+internals are reorganised:
+
+  * make_app / reset_state / drain_jobs  - the seams to the application
+  * FakeLLM                              - stands in for the Anthropic client
+  * FakeWeb                              - stands in for outbound HTTP
+"""
+import json
+import os
+import shutil
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+_DATA_DIR = os.environ.get("COMPLYLINE_TEST_DATA_DIR") or tempfile.mkdtemp(prefix="complyline-test-")
+os.environ["COMPLYLINE_TEST_DATA_DIR"] = _DATA_DIR
+os.environ["DATA_DIR"] = _DATA_DIR
+os.environ.setdefault("SECRET_KEY", "test-secret-key-that-is-long-enough-0123456789")
+os.environ["ANTHROPIC_API_KEY"] = "test-key"
+os.environ["MAX_TOKENS"] = "2000"
+for _name in ("SLACK_WEBHOOK_URL", "SMTP_HOST", "SMTP_USER"):
+    os.environ.pop(_name, None)
+
+DEMO_PASSWORD = "password123"
+ADMIN = "admin@company.com"
+COMPLIANCE = "compliance@company.com"
+LEGAL = "legal@company.com"
+SUBMITTER = "marketing@company.com"
+
+
+# ── Seams to the application ────────────────────────────────────────────────
+
+def make_app():
+    from python_fastapi.main import app
+    return app
+
+
+def reset_state():
+    """Empty every store so each test starts from a fresh install."""
+    for child in Path(_DATA_DIR).iterdir():
+        if child.is_dir():
+            shutil.rmtree(child)
+        else:
+            child.unlink()
+
+
+def drain_jobs():
+    """Run queued background work to completion. Background tasks already run
+    inside the request with the test client, so there is nothing to do."""
+
+
+# ── Fakes ───────────────────────────────────────────────────────────────────
+
+COMPLIANCE_REPLY = {
+    "overall_risk": "high",
+    "summary": "The headline omits the APR.",
+    "rag_enhanced": True,
+    "findings": [
+        {"regulation": "UDAAP", "severity": "low", "issue": "Vague claim", "detail": "d1",
+         "regulatory_citation": "12 USC 5531", "excerpt": "best card", "recommendation": "r1"},
+        {"regulation": "TILA / Reg Z / CARD Act", "severity": "high", "issue": "APR missing",
+         "detail": "d2", "regulatory_citation": "12 CFR 1026.16(b)", "excerpt": "0% intro",
+         "recommendation": "r2"},
+        {"regulation": "UDAAP", "severity": "medium", "issue": "Fine print", "detail": "d3",
+         "regulatory_citation": "12 USC 5536", "excerpt": "terms apply", "recommendation": "r3"},
+    ],
+}
+
+CONFLICT_REPLY = {
+    "has_conflicts": True,
+    "conflict_risk": "medium",
+    "summary": "The fee differs from the prior agreement.",
+    "conflicts": [
+        {"severity": "medium", "category": "rate_fee", "title": "Annual fee differs",
+         "new_document_says": "$0 annual fee", "prior_communication_says": "$95 annual fee",
+         "prior_source": "agreement-2025", "explanation": "e", "recommendation": "r"},
+    ],
+    "consistent_items": ["Rewards rate matches"],
+}
+
+
+class FakeLLM:
+    """Replaces anthropic.Anthropic. Replies with JSON chosen by the prompt."""
+
+    def __init__(self):
+        self.compliance = COMPLIANCE_REPLY
+        self.conflict = CONFLICT_REPLY
+        self.raw = None            # send this exact text instead of JSON
+        self.error = None          # raise this instead of replying
+        self.stop_reason = "end_turn"
+        self.calls = []
+
+    def client_factory(self, *args, **kwargs):
+        return SimpleNamespace(messages=SimpleNamespace(create=self._create))
+
+    def _create(self, **kwargs):
+        self.calls.append(kwargs)
+        if self.error:
+            raise self.error
+        system = kwargs.get("system") or ""
+        if not isinstance(system, str):
+            system = " ".join(block.get("text", "") for block in system)
+        is_conflict = "PRIOR communications" in system
+        text = self.raw if self.raw is not None else json.dumps(self.conflict if is_conflict else self.compliance)
+        return SimpleNamespace(
+            content=[SimpleNamespace(type="text", text=text)],
+            stop_reason=self.stop_reason,
+            model=kwargs.get("model", "test-model"),
+            usage=SimpleNamespace(input_tokens=1200, output_tokens=340,
+                                  cache_read_input_tokens=0, cache_creation_input_tokens=0),
+        )
+
+    @property
+    def kinds(self):
+        out = []
+        for call in self.calls:
+            system = call.get("system") or ""
+            if not isinstance(system, str):
+                system = " ".join(block.get("text", "") for block in system)
+            out.append("conflict" if "PRIOR communications" in system else "compliance")
+        return out
+
+
+class FakeWeb:
+    """Replaces outbound HTTP. Pages are registered per URL; anything else fails."""
+
+    def __init__(self):
+        self.pages = {}
+        self.requested = []
+
+    def set(self, url, html=None, status=200, error=None):
+        self.pages[url] = (html, status, error)
+
+    def request(self, method, url, **kwargs):
+        import requests
+        self.requested.append(url)
+        if url not in self.pages:
+            raise requests.exceptions.ConnectionError(f"no fake page registered for {url}")
+        html, status, error = self.pages[url]
+        if error:
+            raise error
+        resp = requests.models.Response()
+        resp.status_code = status
+        resp.url = url
+        resp._content = (html or "").encode("utf-8")
+        resp.headers["Content-Type"] = "text/html; charset=utf-8"
+        resp.encoding = "utf-8"
+        return resp
+
+
+def page(body_text: str) -> str:
+    return (f"<html><head><title>t</title><script>var x=1</script></head><body><nav>menu</nav>"
+            f"<main>{body_text}</main><footer>footer</footer></body></html>")
