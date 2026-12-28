@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: complyline
+          POSTGRES_PASSWORD: complyline
+          POSTGRES_DB: complyline_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U complyline" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"       # the version the Docker image runs
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pandoc
+      - run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check backend
+      - name: Tests (SQLite)
+        run: pytest
+      - name: Tests (Postgres)
+        run: pytest
+        env:
+          TEST_DATABASE_URL: postgresql://complyline:complyline@localhost:5432/complyline_test
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint --if-present
+      - run: npm run build
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image and check both services start-up code loads
+        run: |
+          docker build -t complyline .
+          docker run --rm -e APP_ENV=development complyline python -c "import backend.app.main, backend.worker.main"
