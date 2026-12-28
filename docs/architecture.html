@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ComplyLine target architecture</title>
+<meta name="claude:search" content="Architecture proposal for the ComplyLine credit card compliance platform. It audits the current build, then lays out the target system, code structure, daily market intelligence pipeline for industry wording and pricing, the compliant offer builder, rules for AI use, the interface redesign and the build order. A long technical plan with one system diagram, tables and numbered stages.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one readable column (max 860px) with a sticky section index on wide screens;
+   tables and the system diagram may run wider inside their own scrollers. */
+:root {
+  --bg: #f3f6f7;
+  --surface: #ffffff;
+  --ink: #14242b;
+  --muted: #55676f;
+  --line: #d3dde1;
+  --accent: #0b6b6f;
+  --accent-soft: #dcefee;
+  --good: #1d7a46;
+  --warn: #a65d00;
+  --crit: #b3261e;
+  --font-display: "IBM Plex Serif", Georgia, "Times New Roman", serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1719; --surface: #152124; --ink: #e4ecee; --muted: #9bb0b6; --line: #2b3b40;
+    --accent: #5cc5c3; --accent-soft: #15383a; --good: #6fcf97; --warn: #f0b35a; --crit: #ff8a80;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1719; --surface: #152124; --ink: #e4ecee; --muted: #9bb0b6; --line: #2b3b40;
+  --accent: #5cc5c3; --accent-soft: #15383a; --good: #6fcf97; --warn: #f0b35a; --crit: #ff8a80;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--font-body); }
+.wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; max-width: 1180px; margin: 0 auto; padding: 40px 20px 80px; }
+@media (min-width: 1040px) { .wrap { grid-template-columns: 220px minmax(0, 860px); gap: 48px; } }
+nav.index { display: none; }
+@media (min-width: 1040px) {
+  nav.index { display: block; position: sticky; top: 24px; align-self: start; font-size: 14px; }
+  nav.index ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; border-left: 2px solid var(--line); }
+  nav.index a { display: block; padding: 2px 0 2px 14px; margin-left: -2px; border-left: 2px solid transparent; color: var(--muted); text-decoration: none; }
+  nav.index a:hover, nav.index a:focus-visible { color: var(--accent); border-left-color: var(--accent); }
+}
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+header.top { display: flex; flex-direction: column; gap: 12px; padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+.eyebrow { font: 500 13px/1.4 var(--font-mono); color: var(--accent); letter-spacing: .04em; text-transform: uppercase; }
+h1 { font: 600 38px/1.15 var(--font-display); margin: 0; text-wrap: balance; }
+h2 { font: 600 26px/1.25 var(--font-display); margin: 56px 0 12px; text-wrap: balance; scroll-margin-top: 20px; }
+h3 { font: 600 17px/1.4 var(--font-body); margin: 28px 0 8px; }
+p { margin: 0 0 14px; max-width: 68ch; }
+.lede { font-size: 18px; color: var(--muted); max-width: 64ch; }
+ul, ol { max-width: 68ch; padding-left: 22px; margin: 0 0 14px; }
+li { margin-bottom: 6px; }
+code, .mono { font-family: var(--font-mono); font-size: .9em; }
+.status { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; padding: 4px 12px; border: 1px solid var(--warn); border-radius: 999px; color: var(--warn); font-size: 13px; font-weight: 500; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 18px 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; }
+.card h3 { margin: 0 0 6px; }
+.card p { margin: 0; font-size: 15px; color: var(--muted); }
+.scroller { overflow-x: auto; margin: 16px 0 20px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 14.5px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; font-size: 13px; color: var(--muted); background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 500; }
+.pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; border: 1px solid currentColor; }
+.pill.crit { color: var(--crit); } .pill.warn { color: var(--warn); } .pill.good { color: var(--good); } .pill.info { color: var(--accent); }
+figure { margin: 18px 0 22px; }
+figure .scroller { margin: 0; padding: 12px; }
+figure svg { display: block; width: 100%; min-width: 760px; height: auto; color: var(--ink); font-family: var(--font-body); }
+figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; max-width: 68ch; }
+svg .box { fill: var(--surface); stroke: currentColor; stroke-width: 1.2; }
+svg .new { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.8; }
+svg .t { font-size: 13.5px; font-weight: 600; fill: currentColor; }
+svg .s { font-size: 11.5px; fill: var(--muted); }
+svg .l { font-size: 11.5px; fill: currentColor; }
+svg .a { stroke: currentColor; stroke-width: 1.3; fill: none; }
+ol.stages { list-style: none; counter-reset: stage; padding: 0; max-width: none; display: flex; flex-direction: column; gap: 10px; margin: 16px 0 20px; }
+ol.stages li { counter-increment: stage; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin: 0; }
+ol.stages li::before { content: counter(stage); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font: 600 15px var(--font-mono); }
+ol.stages strong { display: block; }
+ol.stages span { color: var(--muted); font-size: 15px; }
+pre { margin: 16px 0 20px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; font: 13.5px/1.6 var(--font-mono); }
+pre .c { color: var(--muted); }
+.note { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 16px 0 20px; max-width: 72ch; }
+.note p { margin: 0; }
+.decisions { display: flex; flex-direction: column; gap: 12px; margin: 16px 0; }
+.decisions .card strong { display: block; margin-bottom: 4px; }
+.decisions .rec { color: var(--good); font-weight: 600; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav class="index" aria-label="Sections">
+  <ol>
+    <li><a href="#goal">What this delivers</a></li>
+    <li><a href="#today">Where the build stands</a></li>
+    <li><a href="#system">Target system</a></li>
+    <li><a href="#code">Code structure</a></li>
+    <li><a href="#market">Market intelligence</a></li>
+    <li><a href="#builder">Offer builder</a></li>
+    <li><a href="#ai">Rules for AI</a></li>
+    <li><a href="#data">Data model</a></li>
+    <li><a href="#grade">Production checklist</a></li>
+    <li><a href="#ui">Interface redesign</a></li>
+    <li><a href="#order">Build order</a></li>
+    <li><a href="#decisions">Decisions needed</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="top">
+  <div class="eyebrow">Architecture proposal</div>
+  <h1>ComplyLine target architecture</h1>
+  <p class="lede">How the platform should be structured before the next features are built: a daily feed of industry wording and pricing, an offer builder that starts from compliant templates, and the foundations that make the whole thing dependable.</p>
+  <span class="status">Proposal. Nothing here is built until you approve it.</span>
+</header>
+
+<h2 id="goal">What this delivers</h2>
+<div class="cards">
+  <div class="card"><h3>Industry wording</h3><p>For each part of an offer, the phrasings issuers actually use, ranked by how many issuers use them, with a link to every source page.</p></div>
+  <div class="card"><h3>Industry pricing</h3><p>Average, median and range for every priced term, by card tier, with a daily history so changes are visible.</p></div>
+  <div class="card"><h3>Offer builder</h3><p>Start a new offer from a template that already contains the required disclosures, fill in pricing, and get a checked draft ready for sign-off.</p></div>
+  <div class="card"><h3>Production grade</h3><p>A real database, background jobs, daily schedules, tests, secure logins and a redesigned interface.</p></div>
+</div>
+
+<h2 id="today">Where the build stands</h2>
+<p>The product works, but it is a prototype underneath. These are the findings from reading the code, in order of risk.</p>
+<div class="scroller">
+<table>
+  <thead><tr><th>Finding</th><th>Why it matters</th><th>Risk</th></tr></thead>
+  <tbody>
+    <tr><td>Four demo accounts are created automatically with the password <code>password123</code></td><td>Anyone who knows the default logins can read and change everything on the live site.</td><td><span class="pill crit">Critical</span></td></tr>
+    <tr><td>Passwords are stored with a fast hash (SHA-256)</td><td>If the database leaks, passwords can be cracked quickly. Banks expect a slow hash such as Argon2.</td><td><span class="pill crit">Critical</span></td></tr>
+    <tr><td>The API accepts browser requests from any <code>*.vercel.app</code> site</td><td>Any site hosted on Vercel is treated as trusted by the API.</td><td><span class="pill warn">High</span></td></tr>
+    <tr><td>All data lives in one SQLite file plus loose JSON files on a single disk</td><td>No concurrent writers, no managed backups, and the app cannot run on more than one server.</td><td><span class="pill warn">High</span></td></tr>
+    <tr><td>Long work runs inside the web server</td><td>Document analysis and scraping share one process with page requests. A restart loses work in progress, and heavy jobs slow every user.</td><td><span class="pill warn">High</span></td></tr>
+    <tr><td>Nothing runs on a schedule</td><td>The regulator monitor and competitor pricing only refresh when someone clicks or runs an analysis.</td><td><span class="pill warn">High</span></td></tr>
+    <tr><td>AI replies are parsed as free text</td><td>This is the cause of the "Unterminated string" failures. A cut-off reply breaks the whole analysis.</td><td><span class="pill warn">High</span></td></tr>
+    <tr><td>One test file, no automated checks before deploy</td><td>Every push to <code>main</code> goes live untested.</td><td><span class="pill warn">High</span></td></tr>
+    <tr><td>Two dead copies of the app sit in the repository</td><td><code>complyline/</code> and <code>Credit Card Compliance Agent July 2026/</code> are not deployed and confuse anyone reading the code.</td><td><span class="pill info">Medium</span></td></tr>
+    <tr><td>Search rebuilds its index on every analysis</td><td>Gets slower with every document added to the knowledge base.</td><td><span class="pill info">Medium</span></td></tr>
+    <tr><td>The interface has no design system</td><td>About 2,000 lines of untyped pages, 61 inline style blocks and emoji for icons. This is why it looks unfinished.</td><td><span class="pill info">Medium</span></td></tr>
+    <tr><td>Competitor pricing reads marketing pages with fixed patterns</td><td>Works today for 14 cards, but four show no APR and a page redesign breaks a card silently until someone looks.</td><td><span class="pill info">Medium</span></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="system">Target system</h2>
+<p>The design is deliberately small: one API, one worker, one database. It is the simplest shape that fixes every finding above and it runs on the hosting you already use.</p>
+<figure>
+  <div class="scroller">
+  <svg viewBox="0 0 880 420" role="img" aria-label="People use the web app, which calls the API. The API reads and writes the Postgres database and queues jobs there. A scheduler starts jobs on a worker, which takes jobs from the database, fetches public pages, sends text to the Claude API and saves page copies to file storage.">
+    <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+    <rect class="box" x="20" y="30" width="110" height="56" rx="6"/><text class="t" x="75" y="54" text-anchor="middle">People</text><text class="s" x="75" y="72" text-anchor="middle">your team</text>
+    <rect class="box" x="200" y="30" width="140" height="56" rx="6"/><text class="t" x="270" y="54" text-anchor="middle">Web app</text><text class="s" x="270" y="72" text-anchor="middle">Vercel</text>
+    <rect class="box" x="420" y="30" width="140" height="56" rx="6"/><text class="t" x="490" y="54" text-anchor="middle">API</text><text class="s" x="490" y="72" text-anchor="middle">Render web service</text>
+    <rect class="new" x="660" y="30" width="200" height="56" rx="6"/><text class="t" x="760" y="54" text-anchor="middle">Postgres database</text><text class="s" x="760" y="72" text-anchor="middle">records, job queue, search</text>
+    <rect class="new" x="200" y="190" width="140" height="56" rx="6"/><text class="t" x="270" y="214" text-anchor="middle">Scheduler</text><text class="s" x="270" y="232" text-anchor="middle">daily timers</text>
+    <rect class="new" x="420" y="190" width="140" height="56" rx="6"/><text class="t" x="490" y="214" text-anchor="middle">Worker</text><text class="s" x="490" y="232" text-anchor="middle">scraping, analysis, drafts</text>
+    <rect class="new" x="660" y="190" width="200" height="56" rx="6"/><text class="t" x="760" y="214" text-anchor="middle">File storage</text><text class="s" x="760" y="232" text-anchor="middle">uploads, saved page copies</text>
+    <rect class="box" x="220" y="340" width="230" height="56" rx="6"/><text class="t" x="335" y="364" text-anchor="middle">Competitor and regulator sites</text><text class="s" x="335" y="382" text-anchor="middle">public pages, CFPB datasets</text>
+    <rect class="box" x="510" y="340" width="160" height="56" rx="6"/><text class="t" x="590" y="364" text-anchor="middle">Claude API</text><text class="s" x="590" y="382" text-anchor="middle">language tasks only</text>
+    <line class="a" x1="130" y1="58" x2="198" y2="58" marker-end="url(#arr)"/><text class="l" x="165" y="50" text-anchor="middle">uses</text>
+    <line class="a" x1="340" y1="58" x2="418" y2="58" marker-end="url(#arr)"/><text class="l" x="380" y="50" text-anchor="middle">calls</text>
+    <line class="a" x1="560" y1="58" x2="658" y2="58" marker-end="url(#arr)"/><text class="l" x="609" y="50" text-anchor="middle">reads, writes</text><text class="l" x="609" y="76" text-anchor="middle">queues jobs</text>
+    <line class="a" x1="340" y1="218" x2="418" y2="218" marker-end="url(#arr)"/><text class="l" x="379" y="210" text-anchor="middle">starts jobs</text>
+    <line class="a" x1="545" y1="190" x2="700" y2="88" marker-end="url(#arr)"/><text class="l" x="634" y="150" text-anchor="start">takes jobs, saves results</text>
+    <line class="a" x1="560" y1="218" x2="658" y2="218" marker-end="url(#arr)"/><text class="l" x="609" y="210" text-anchor="middle">saves copies</text>
+    <line class="a" x1="465" y1="246" x2="365" y2="338" marker-end="url(#arr)"/><text class="l" x="402" y="290" text-anchor="end">fetches public pages</text>
+    <line class="a" x1="515" y1="246" x2="575" y2="338" marker-end="url(#arr)"/><text class="l" x="556" y="290" text-anchor="start">sends text for wording and review</text>
+    <rect class="new" x="20" y="396" width="16" height="12" rx="2"/><text class="s" x="44" y="406">new component</text>
+  </svg>
+  </div>
+  <figcaption>The four shaded components are new. Slow work moves off the web server onto the worker, and the scheduler is what makes "every day" true without anyone clicking. The API also writes uploads to file storage.</figcaption>
+</figure>
+<div class="scroller">
+<table>
+  <thead><tr><th>Component</th><th>Job</th><th>Replaces</th></tr></thead>
+  <tbody>
+    <tr><td>Postgres database</td><td>Every record, the job queue and document search in one managed, backed-up place.</td><td>The SQLite file, the JSON files and the search index rebuilt on each request</td></tr>
+    <tr><td>Worker</td><td>Runs scraping, document analysis and offer drafting, with retries and time limits.</td><td>Background tasks inside the web server</td></tr>
+    <tr><td>Scheduler</td><td>Starts the daily market pull and the regulator check at fixed times.</td><td>Manual "Run check" and "Refresh" buttons</td></tr>
+    <tr><td>File storage</td><td>Keeps uploaded documents and an exact copy of every competitor page read.</td><td>The single Render disk</td></tr>
+  </tbody>
+</table>
+</div>
+<p>The job queue lives in Postgres, so there is no separate queue service to run. A second environment (staging) mirrors production so changes are tried there first.</p>
+
+<h2 id="code">Code structure</h2>
+<p>One backend, split into areas that each own their data and expose a small interface. An area never reaches into another area's tables.</p>
+<pre>backend/
+  app/
+    platform/      <span class="c"># shared plumbing: settings, database, job queue, AI client, page fetcher, storage, logging</span>
+    identity/      <span class="c"># organisations, users, roles, login</span>
+    documents/     <span class="c"># uploads, text extraction, submissions</span>
+    compliance/    <span class="c"># AI review, findings, conflict check, review workflow</span>
+    regulations/   <span class="c"># regulation knowledge base, regulator monitor</span>
+    pricing/       <span class="c"># rule engine and the dated table of legal limits</span>
+    market/        <span class="c"># NEW  source list, crawler, extraction, wording library, pricing statistics</span>
+    offers/        <span class="c"># NEW  templates, offer builder, export</span>
+  worker/          <span class="c"># job runner and schedule</span>
+  migrations/      <span class="c"># versioned database changes</span>
+  tests/
+frontend/
+  src/
+    app/           <span class="c"># routes, layout shell, providers</span>
+    components/ui/ <span class="c"># design system: buttons, tables, forms, status chips</span>
+    features/      <span class="c"># one folder per area above: its pages, data hooks and types</span>
+docs/              <span class="c"># this document, runbooks, decision records</span>
+.github/workflows/ <span class="c"># automated checks on every change</span></pre>
+<p>Inside each backend area the files follow one pattern: <code>api.py</code> for routes, <code>service.py</code> for logic, <code>repo.py</code> for database queries, <code>schemas.py</code> for request and response shapes, <code>jobs.py</code> for background work. The two dead app copies are deleted.</p>
+
+<h2 id="market">Market intelligence</h2>
+<p>One pipeline feeds both the wording library and the pricing statistics. It runs every day on the scheduler.</p>
+<ol class="stages">
+  <li><div><strong>Source list</strong><span>A table of cards and the pages to read for each: the marketing page, the rates and fees page, and the cardmember agreement. Editable in the admin screen, so adding a competitor needs no code change.</span></div></li>
+  <li><div><strong>Fetch</strong><span>Polite, rate-limited requests that honour each site's robots rules, with retries. Pages that only render in a browser (Citi, Amex) are loaded by a headless browser on the worker.</span></div></li>
+  <li><div><strong>Save an exact copy</strong><span>Every page is stored with its fetch time and a fingerprint before anything is extracted. Any number or sentence shown later can be traced to the copy it came from.</span></div></li>
+  <li><div><strong>Extract</strong><span>The rates and fees table follows a layout set by regulation, so prices are read by fixed rules. The text is split into clauses and each clause is labelled with its type, such as grace period, late fee or balance transfer fee.</span></div></li>
+  <li><div><strong>Check</strong><span>Each value passes plausibility limits. A card that cannot be read, or a value that jumps, is held back and shown on a data health screen instead of flowing into the averages.</span></div></li>
+  <li><div><strong>Group and average</strong><span>Clauses of the same type are grouped by phrasing with the numbers masked out. Prices are summarised per term and tier: median, average, range and number of cards.</span></div></li>
+  <li><div><strong>Publish and alert</strong><span>The library and statistics update, the day is added to the history, and reviewers are notified when a competitor changes a price or rewrites a clause.</span></div></li>
+</ol>
+
+<h3>Where the data comes from</h3>
+<div class="scroller">
+<table>
+  <thead><tr><th>Source</th><th>Gives</th><th>Refresh</th></tr></thead>
+  <tbody>
+    <tr><td>Issuer marketing pages</td><td>Headline APR range, annual fee, rewards, promotional wording</td><td>Daily</td></tr>
+    <tr><td>Issuer rates and fees pages</td><td>The full pricing table: every APR, fee and penalty, plus the standard disclosure wording</td><td>Daily</td></tr>
+    <tr><td>CFPB credit card agreement database</td><td>Agreement text from a wide range of issuers, the best source for legal wording</td><td>When the CFPB republishes</td></tr>
+    <tr><td>CFPB Terms of Credit Card Plans survey</td><td>Pricing reported by a wide range of issuers, a true industry baseline beyond the cards we scrape</td><td>When the CFPB republishes</td></tr>
+  </tbody>
+</table>
+</div>
+<p>The two CFPB datasets are public and need confirming for format and coverage at the start of that phase. They matter because 14 scraped cards is a peer comparison, not an industry average.</p>
+
+<h3>What the wording library shows</h3>
+<ul>
+  <li>For a clause type, each distinct phrasing with "used by 9 of 14 issuers", the issuers, and a link to each source.</li>
+  <li>Numbers are masked so that <span class="mono">"at least {N} days after the close of each billing cycle"</span> counts as one phrasing whatever the number.</li>
+  <li>What changed this week, by issuer.</li>
+  <li>Paste your own clause and see the closest industry phrasings next to it.</li>
+</ul>
+
+<h3>What the pricing view shows</h3>
+<ul>
+  <li>For each term and tier: median, average, lowest, highest and how many cards the figure rests on.</li>
+  <li>A daily history chart per term, and a per-card table underneath.</li>
+  <li>These statistics replace the benchmark table inside today's Revenue Analysis, so both screens agree.</li>
+</ul>
+<div class="note"><p>Published rates are the ranges issuers advertise, not the rates they book. The screens will say so wherever an average is shown.</p></div>
+
+<h2 id="builder">Offer builder</h2>
+<p>A guided flow for someone with no existing offer. The output is a draft that enters the same review queue as any submitted document.</p>
+<ol class="stages">
+  <li><div><strong>Choose the product</strong><span>Card type and tier, which selects the template: solicitation letter, rates and fees table, rewards summary.</span></div></li>
+  <li><div><strong>Set pricing</strong><span>Each field starts at the current industry median for the tier and shows the legal ceiling beside it. The form refuses values the rules forbid.</span></div></li>
+  <li><div><strong>Choose features and wording</strong><span>Intro APR, balance transfer, rewards. For each clause pick the most common industry phrasing or your approved house wording.</span></div></li>
+  <li><div><strong>Automatic checks</strong><span>The rule engine tests fee caps, penalty fee limits, the military lending cap, grace period and that every required disclosure is present. The AI reviewer then reads the full draft for misleading language, and it is compared with Company Memory.</span></div></li>
+  <li><div><strong>Compliance sign-off</strong><span>The draft is marked "requires sign-off" and goes to the review queue. Nothing is exportable as final until a reviewer approves it.</span></div></li>
+  <li><div><strong>Export</strong><span>Word and PDF, with an appendix listing every rule checked, the result, and the citation.</span></div></li>
+</ol>
+<h3>How a template is built</h3>
+<p>A template is an ordered list of blocks. Each block records whether it is required, the regulation that requires it, its variables, and its approved wording variants. The rates and fees table follows the model forms in Regulation Z (Appendix G). Templates are versioned, and a published offer keeps a record of the template version and rule version it was checked against.</p>
+<div class="note"><p>"Follows all laws" has a limit worth stating. The builder can enforce the federal rules encoded in the engine and flag risky wording. It cannot cover state law differences or your bank's own policies, and it does not replace sign-off by qualified counsel. The interface will say this plainly.</p></div>
+
+<h2 id="ai">Rules for AI</h2>
+<p>The principle from the current build stays: a regulator must be able to trace every number and verdict to a rule, so AI never produces either.</p>
+<div class="scroller">
+<table>
+  <thead><tr><th>Task</th><th>Done by</th><th>Safeguard</th></tr></thead>
+  <tbody>
+    <tr><td>Reading prices from pages</td><td>Fixed rules</td><td>Plausibility limits, stored source copy</td></tr>
+    <tr><td>Legal limits and fee cap arithmetic</td><td>Fixed rules</td><td>Dated, cited table of limits; changes need approval</td></tr>
+    <tr><td>Averages and statistics</td><td>Fixed rules</td><td>Card count shown with every figure</td></tr>
+    <tr><td>Labelling a clause's type when the page gives no heading</td><td>AI</td><td>Marked as AI-labelled, confidence shown, reviewer can correct</td></tr>
+    <tr><td>Grouping similar phrasings</td><td>AI-assisted</td><td>Exact matches grouped by rule first; every group lists its sources</td></tr>
+    <tr><td>Drafting marketing copy in the builder</td><td>AI</td><td>Only fills non-regulated blocks; draft re-checked and signed off</td></tr>
+    <tr><td>Reviewing documents for misleading language</td><td>AI</td><td>Advisory finding with citation; human decision</td></tr>
+  </tbody>
+</table>
+</div>
+<p>All AI calls go through one client that requests replies in a fixed structure, retries on failure, records cost and time, and stores which prompt version produced each result. That removes the malformed-reply failures.</p>
+
+<h2 id="data">Data model</h2>
+<div class="scroller">
+<table>
+  <thead><tr><th>Area</th><th>Main records</th></tr></thead>
+  <tbody>
+    <tr><td>Identity</td><td>Organisations, users, roles. Every other record carries its organisation, and every query filters by it.</td></tr>
+    <tr><td>Documents and compliance</td><td>Submissions, files, findings, conflicts, reviews (existing, moved to Postgres unchanged).</td></tr>
+    <tr><td>Rules</td><td>Legal limits with value, citation, effective date and who approved the change.</td></tr>
+    <tr><td>Market</td><td>Sources, fetch runs, page copies, observed prices, observed clauses, clause types, wording groups, daily pricing statistics.</td></tr>
+    <tr><td>Offers</td><td>Templates, template blocks, offer drafts, draft versions, check results.</td></tr>
+    <tr><td>Platform</td><td>Jobs, audit log (append-only), notifications.</td></tr>
+  </tbody>
+</table>
+</div>
+<p>Existing submissions and reviews are copied across by a one-time migration that is rehearsed on staging first.</p>
+
+<h2 id="grade">Production checklist</h2>
+<div class="cards">
+  <div class="card"><h3>Security</h3><p>Argon2 password hashing, no default accounts, forced reset of current passwords, an exact list of allowed sites, login rate limits, upload size and type limits, a fetch allowlist so the crawler cannot be pointed at internal addresses.</p></div>
+  <div class="card"><h3>Reliability</h3><p>Jobs that retry and time out, a failed-job list, health checks, managed database backups with point-in-time restore, a staging environment.</p></div>
+  <div class="card"><h3>Quality</h3><p>Tests for every rule and every page extractor using saved real pages, type checking, automated checks that must pass before anything deploys.</p></div>
+  <div class="card"><h3>Visibility</h3><p>Structured logs, error tracking, a data health screen for the crawler, and a record of AI cost per feature.</p></div>
+</div>
+<p>Single sign-on and a formal audit path (SOC 2) come after these, when a bank asks for them.</p>
+
+<h2 id="ui">Interface redesign</h2>
+<p>The current screens were written page by page with no shared components. The redesign starts from a design system and rebuilds each screen on it.</p>
+<div class="scroller">
+<table>
+  <thead><tr><th>Menu group</th><th>Screens</th></tr></thead>
+  <tbody>
+    <tr><td>Review</td><td>Dashboard, submit a document, review queue, all reviews</td></tr>
+    <tr><td>Market</td><td>Industry pricing, industry wording, sources and data health</td></tr>
+    <tr><td>Build</td><td>Offer builder, templates</td></tr>
+    <tr><td>Knowledge</td><td>Regulations, company memory, regulator monitor</td></tr>
+    <tr><td>Admin</td><td>Users, audit log, settings</td></tr>
+  </tbody>
+</table>
+</div>
+<ul>
+  <li>One set of components for tables, filters, forms, status chips and charts, with proper loading, empty and error states on every screen.</li>
+  <li>Real icons, a type scale, consistent spacing, keyboard access and a layout that works on a laptop and a tablet.</li>
+  <li>Built in TypeScript with a standard component library, so new screens are assembled, not hand-styled.</li>
+</ul>
+
+<h2 id="order">Build order</h2>
+<p>Each phase ends with the live site working. Areas move to the new structure one at a time, so there is no big-bang rewrite.</p>
+<div class="scroller">
+<table>
+  <thead><tr><th>Phase</th><th>What gets built</th><th>What you see at the end</th><th>Size</th></tr></thead>
+  <tbody>
+    <tr><td>0. Foundations</td><td>Security fixes, Postgres and migration, worker and scheduler, new code structure, tests and automated checks, dead code removed</td><td>Same screens, but secure logins, daily jobs running, nothing lost on restart</td><td>Large</td></tr>
+    <tr><td>1. Redesign</td><td>Design system, new layout and menu, every existing screen rebuilt</td><td>A product that looks finished</td><td>Large</td></tr>
+    <tr><td>2. Market intelligence</td><td>Source list, daily pipeline, pricing view, wording library, data health, change alerts</td><td>Industry pricing and wording, updated every morning</td><td>Large</td></tr>
+    <tr><td>3. Offer builder</td><td>Template library, guided builder, checks, export</td><td>A new offer drafted and checked from a blank start</td><td>Medium</td></tr>
+    <tr><td>4. Bank readiness</td><td>Single sign-on, stricter tenant separation, audit evidence</td><td>Ready for a bank's security review</td><td>Medium</td></tr>
+  </tbody>
+</table>
+</div>
+<p>The security fixes at the start of phase 0 are small and can go live first, on their own.</p>
+
+<h2 id="decisions">Decisions needed</h2>
+<div class="decisions">
+  <div class="card"><strong>1. Add a managed database and a background worker on Render?</strong><p>Both are paid services on top of the current plan. Without them, daily pulls and reliable jobs are not possible.</p><p class="rec">Recommended: yes</p></div>
+  <div class="card"><strong>2. Allow AI to label and group wording and to draft marketing copy?</strong><p>Numbers, limits and verdicts stay rule-based either way. Without AI the wording library covers only clauses with standard headings.</p><p class="rec">Recommended: yes</p></div>
+  <div class="card"><strong>3. Which order?</strong><p>Foundations, then redesign, then market intelligence, then the builder. The alternative is market intelligence first on today's foundations, which shows the new feature sooner but builds it on the parts being replaced.</p><p class="rec">Recommended: the order above</p></div>
+  <div class="card"><strong>4. Scope</strong><p>This plan assumes US consumer credit cards only. Business cards or other products would add templates and rules.</p><p class="rec">Assumed: consumer cards only</p></div>
+</div>
+</main>
+</div>
+</body>
+</html>
