@@ -7,11 +7,11 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+.pytest_cache/
+.ruff_cache/
 
-# Runtime data (SQLite DB, vector/knowledge-base stores)
+# Runtime data (the local SQLite database)
 data/
-rag/company_db/
-rag/json_db/
 
 # Node / frontend
 frontend/node_modules/

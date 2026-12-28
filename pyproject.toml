@@ -1,0 +1,22 @@
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["frontend", "backend/migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "S"]
+ignore = [
+    "B008",   # FastAPI declares dependencies as argument defaults
+    "B904",   # an HTTP error raised in place of the original is the intended behaviour
+    "S101",   # assert is how tests check things
+    "E501",   # line length is handled by the formatter width above, long strings are allowed
+]
+
+[tool.ruff.lint.per-file-ignores]
+"backend/tests/*" = ["S", "E402"]
+"backend/app/pricing/optimizer.py" = ["E", "W", "I", "B", "S"]
+"backend/app/compliance/report.py" = ["E", "W", "I", "B", "S"]
