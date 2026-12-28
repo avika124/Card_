@@ -25,10 +25,15 @@ export function AuthProvider({ children }) {
     }
   }, [logout]);
 
+  function setSession(token, nextUser) {
+    setToken(token);
+    setUser(nextUser);
+  }
+
   async function login(email, password) {
     const data = await api.post("/auth/login", { email, password });
-    setToken(data.token);
-    setUser(data.user);
+    setSession(data.token, data.user);
+    return data.user;
   }
 
   function isRole(...roles) {
@@ -36,7 +41,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, isRole }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, isRole, setSession }}>
       {children}
     </AuthContext.Provider>
   );

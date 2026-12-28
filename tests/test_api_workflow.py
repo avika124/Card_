@@ -1,8 +1,6 @@
 """Behaviour of the document workflow as the frontend sees it:
 sign-in, submit, analysis, review, notifications, audit and analytics."""
-import pytest
-
-from tests.support import ADMIN, COMPLIANCE, LEGAL, SUBMITTER, drain_jobs
+from tests.support import ADMIN, COMPLIANCE, GOOD_PASSWORD, LEGAL, SUBMITTER, add_user, drain_jobs
 
 
 # ── Sign-in and users ───────────────────────────────────────────────────────
@@ -35,7 +33,6 @@ def test_me_returns_the_signed_in_user(client, auth):
     assert me["email"] == LEGAL and me["role"] == "legal" and "password_hash" not in me
 
 
-@pytest.mark.xfail(strict=True, reason="the user list currently returns password hashes; fixed by the security pass")
 def test_only_admin_can_add_users_and_the_new_user_can_sign_in(client, auth):
     new = {"email": "new.reviewer@company.com", "name": "New Reviewer", "role": "compliance",
            "department": "Risk", "password": "a-long-enough-passphrase"}
@@ -51,6 +48,7 @@ def test_only_admin_can_add_users_and_the_new_user_can_sign_in(client, auth):
 
     login = client.post("/api/auth/login", json={"email": new["email"], "password": new["password"]})
     assert login.status_code == 200
+    assert login.json()["user"]["must_change_password"] is True      # the admin chose it, so it must be replaced
 
 
 def test_duplicate_email_is_refused(client, auth):
@@ -160,11 +158,9 @@ def test_conflict_check_is_skipped_when_memory_is_empty_and_runs_when_it_is_not(
 # ── Who can see what ────────────────────────────────────────────────────────
 
 def test_submitters_see_only_their_own_work_and_reviewers_see_everything(client, auth, submit):
-    client.post("/api/auth/users", headers=auth(ADMIN), json={
-        "email": "second.marketer@company.com", "name": "Second Marketer", "role": "submitter",
-        "department": "", "password": "a-long-enough-passphrase"})
+    add_user("second.marketer@company.com", role="submitter")
     other = client.post("/api/auth/login", json={"email": "second.marketer@company.com",
-                                                 "password": "a-long-enough-passphrase"}).json()
+                                                 "password": GOOD_PASSWORD}).json()
     other_headers = {"Authorization": f"Bearer {other['token']}"}
 
     mine = submit(SUBMITTER, title="Mine")

@@ -8,6 +8,10 @@ services:
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - SECRET_KEY=${SECRET_KEY}
+      - APP_ENV=${APP_ENV:-development}
+      - SEED_DEMO_USERS=${SEED_DEMO_USERS:-false}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
       - MODEL=${MODEL:-claude-sonnet-4-6}
       - MAX_TOKENS=${MAX_TOKENS:-8000}
       - FRONTEND_ORIGIN=${FRONTEND_ORIGIN:-http://localhost:5173}

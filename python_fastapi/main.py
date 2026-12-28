@@ -9,12 +9,12 @@ Run:
   uvicorn python_fastapi.main:app --reload --port 8000
 Docs at http://localhost:8000/docs
 """
-import os
 import sys
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).parent.parent
@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT))
 load_dotenv(ROOT / ".env")
 
 from core.database import init_db
+from core.settings import get_settings
 from python_fastapi.routers import (
     auth as auth_router,
     submissions as submissions_router,
@@ -35,19 +36,44 @@ from python_fastapi.routers import (
     revenue as revenue_router,
 )
 
-app = FastAPI(title="ComplyLine Compliance Platform API", version="1.0.0")
+settings = get_settings()   # fails here, at start-up, if the service is misconfigured
 
-_origins = [o.strip() for o in os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173").split(",") if o.strip()]
+app = FastAPI(
+    title="ComplyLine Compliance Platform API", version="1.0.0",
+    docs_url="/docs" if settings.enable_api_docs else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if settings.enable_api_docs else None,
+)
+
+
+@app.middleware("http")
+async def _limits_and_headers(request: Request, call_next):
+    """Refuse oversized requests before they are read, and set safe response headers."""
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > settings.max_request_mb * 1024 * 1024:
+        return JSONResponse({"detail": f"Request is larger than the {settings.max_request_mb} MB limit."},
+                            status_code=413)
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Cache-Control", "no-store")
+    if settings.is_production:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
+
+
+# Only the sites listed in FRONTEND_ORIGIN may call the API from a browser. Sessions
+# travel in the Authorization header, not in cookies, so credentials are not allowed.
+# FRONTEND_ORIGIN_REGEX is an opt-in for preview sites of one named project.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_origins,
-    # Also allow Vercel preview deployments (card-compliance-*.vercel.app) so a
-    # per-commit preview URL doesn't get blocked. The production alias must still
-    # be listed explicitly in FRONTEND_ORIGIN.
-    allow_origin_regex=r"https://.*\.vercel\.app",
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=list(settings.frontend_origins),
+    allow_origin_regex=settings.frontend_origin_regex,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
+    max_age=600,
 )
 
 
@@ -58,7 +84,7 @@ def _startup():
 
 @app.get("/")
 def root():
-    return {"name": "ComplyLine API", "version": "1.0.0", "docs": "/docs"}
+    return {"name": "ComplyLine API", "version": "1.0.0", "docs": "/docs" if settings.enable_api_docs else None}
 
 
 app.include_router(auth_router.router)

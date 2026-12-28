@@ -55,6 +55,7 @@ export default function Layout() {
           <NavLink to="/settings" className={({ isActive }) => `nav-btn${isActive ? " active" : ""}`}>⚙️ Settings</NavLink>
         )}
         <hr />
+        <NavLink to="/change-password" className="nav-btn">🔑 Change Password</NavLink>
         <button className="nav-btn" onClick={signOut}>🚪 Sign Out</button>
       </aside>
       <main className="main">

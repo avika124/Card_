@@ -1,14 +1,15 @@
 import os
-import tempfile
-from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from core.database import log_action
+from core.settings import get_settings
 from rag.rag_compliance import RAGComplianceChecker, REGULATIONS
 from python_fastapi.auth import get_current_user, require_roles
 from python_fastapi.schemas import KBIngestUrlRequest, KBLoadPresetRequest
+from core.safe_fetch import FetchError, fetch
+from core.uploads import REFERENCE_TYPES, check_text_length, read_upload
 
 router = APIRouter(prefix="/api", tags=["knowledge-base"])
 
@@ -31,17 +32,20 @@ def get_checker(user: dict) -> RAGComplianceChecker:
 
 
 def _scrape(url: str) -> str:
-    import requests
     from bs4 import BeautifulSoup
-    resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=20)
-    resp.raise_for_status()
-    soup = BeautifulSoup(resp.text, "html.parser")
+    try:
+        fetched = fetch(url, headers={"User-Agent": "Mozilla/5.0 ComplyLine/1.0"}, timeout=20, retries=1)
+    except FetchError as error:
+        if error.kind == "refused":
+            raise HTTPException(400, f"That web address cannot be loaded ({error.message}).")
+        raise HTTPException(502, f"Could not load that page: {error.message}.")
+    soup = BeautifulSoup(fetched.text(), "html.parser")
     for tag in soup.find_all(["script", "style", "nav", "footer"]):
         tag.decompose()
     text = (soup.find("main") or soup.body or soup).get_text(separator="\n", strip=True)
     if len(text) < 100:
         raise HTTPException(422, "Too little text extracted from that URL.")
-    return text
+    return text[:get_settings().max_document_chars]
 
 
 @router.get("/regulations")
@@ -80,19 +84,13 @@ async def kb_ingest(
     user: dict = Depends(require_roles("compliance", "legal", "admin")),
 ):
     checker = get_checker(user)
+    if not source.strip() or len(source) > 200:
+        raise HTTPException(400, "Give the source a name of up to 200 characters.")
     if file is not None:
-        suffix = Path(file.filename or "upload").suffix.lower()
-        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-            tmp.write(await file.read())
-            tmp_path = tmp.name
-        try:
-            n = checker.ingest_file(tmp_path, regulation=regulation, doc_type=doc_type, source=source)
-        finally:
-            os.unlink(tmp_path)
-    elif text and text.strip():
-        n = checker.ingest_text(text, source=source, regulation=regulation, doc_type=doc_type)
-    else:
+        _, text = await read_upload(file, allowed=REFERENCE_TYPES)
+    if not text or not text.strip():
         raise HTTPException(400, "Provide a file or text.")
+    n = checker.ingest_text(check_text_length(text), source=source.strip(), regulation=regulation, doc_type=doc_type)
     log_action(user["id"], user["email"], "kb_ingest", "kb", source)
     return {"status": "ok", "chunks_added": n}
 

@@ -21,10 +21,15 @@ os.environ["DATA_DIR"] = _DATA_DIR
 os.environ.setdefault("SECRET_KEY", "test-secret-key-that-is-long-enough-0123456789")
 os.environ["ANTHROPIC_API_KEY"] = "test-key"
 os.environ["MAX_TOKENS"] = "2000"
+os.environ["FRONTEND_ORIGIN"] = "https://app.example.com"
+os.environ["SEED_DEMO_USERS"] = "true"
+for _name in ("APP_ENV", "ADMIN_EMAIL", "ADMIN_PASSWORD", "ADMIN_COMPANY", "FRONTEND_ORIGIN_REGEX"):
+    os.environ.pop(_name, None)
 for _name in ("SLACK_WEBHOOK_URL", "SMTP_HOST", "SMTP_USER"):
     os.environ.pop(_name, None)
 
 DEMO_PASSWORD = "password123"
+GOOD_PASSWORD = "correct horse battery staple"
 ADMIN = "admin@company.com"
 COMPLIANCE = "compliance@company.com"
 LEGAL = "legal@company.com"
@@ -40,11 +45,38 @@ def make_app():
 
 def reset_state():
     """Empty every store so each test starts from a fresh install."""
+    from core.settings import reset_settings
+    reset_settings()
     for child in Path(_DATA_DIR).iterdir():
         if child.is_dir():
             shutil.rmtree(child)
         else:
             child.unlink()
+
+
+def reload_settings():
+    """Call after changing environment variables in a test."""
+    from core.settings import reset_settings
+    reset_settings()
+
+
+def add_user(email, role="compliance", company="Acme Financial", password=GOOD_PASSWORD, legacy_hash=False):
+    """Create an account directly in the store (other organisations, old-style hashes)."""
+    import hashlib
+
+    from core.database import create_user, get_db
+    uid = create_user(email, email.split("@")[0], role, company, "", password)
+    if legacy_hash:
+        salt = "0123456789abcdef"
+        digest = hashlib.sha256(f"{salt}{password}".encode()).hexdigest()
+        with get_db() as db:
+            db.execute("UPDATE users SET password_hash=?, salt=? WHERE id=?", (digest, salt, uid))
+    return uid
+
+
+def stored_password_hash(email):
+    from core.database import get_user_by_email
+    return get_user_by_email(email)["password_hash"]
 
 
 def drain_jobs():
@@ -130,22 +162,37 @@ class FakeWeb:
     def __init__(self):
         self.pages = {}
         self.requested = []
+        self.dns = {}              # host name -> IP address; anything else resolves to a public address
+
+    def resolve(self, host, *args, **kwargs):
+        import socket
+        address = self.dns.get(host, "93.184.216.34")
+        if address is None:
+            raise socket.gaierror(f"no such host: {host}")
+        family = socket.AF_INET6 if ":" in address else socket.AF_INET
+        return [(family, socket.SOCK_STREAM, 6, "", (address, 443))]
+
+    def redirect(self, url, target):
+        self.pages[url] = (None, 302, None, target)
 
     def set(self, url, html=None, status=200, error=None):
-        self.pages[url] = (html, status, error)
+        self.pages[url] = (html, status, error, None)
 
     def request(self, method, url, **kwargs):
         import requests
         self.requested.append(url)
         if url not in self.pages:
             raise requests.exceptions.ConnectionError(f"no fake page registered for {url}")
-        html, status, error = self.pages[url]
+        html, status, error, location = self.pages[url]
         if error:
             raise error
         resp = requests.models.Response()
         resp.status_code = status
         resp.url = url
         resp._content = (html or "").encode("utf-8")
+        resp._content_consumed = True
+        if location:
+            resp.headers["Location"] = location
         resp.headers["Content-Type"] = "text/html; charset=utf-8"
         resp.encoding = "utf-8"
         return resp

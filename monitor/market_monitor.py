@@ -28,10 +28,10 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Optional
 
-import requests
 from bs4 import BeautifulSoup
 
 from core.database import get_db
+from core.safe_fetch import FetchError, fetch
 
 log = logging.getLogger("complyline.market")
 
@@ -95,30 +95,10 @@ COMPETITOR_CARDS = [
 
 def fetch_page(url: str, retries: int = 2):
     """Download a page and return (visible_text, error). error is None on success."""
-    if not url.lower().startswith("https://"):
-        return "", "refused: only https URLs are fetched"
-    last = None
-    for attempt in range(retries + 1):
-        try:
-            with requests.get(url, headers=HEADERS, timeout=FETCH_TIMEOUT, stream=True) as resp:
-                if resp.status_code in (401, 403, 429):
-                    return "", f"blocked by the site (HTTP {resp.status_code})"
-                resp.raise_for_status()
-                body = resp.raw.read(MAX_PAGE_BYTES + 1, decode_content=True)
-            if len(body) > MAX_PAGE_BYTES:
-                return "", f"page larger than {MAX_PAGE_BYTES // (1024 * 1024)} MB cap"
-            break
-        except requests.exceptions.Timeout:
-            last = f"timed out after {FETCH_TIMEOUT}s"
-        except requests.exceptions.HTTPError as e:
-            code = e.response.status_code if e.response is not None else "?"
-            return "", f"page not available (HTTP {code})"
-        except requests.exceptions.RequestException as e:
-            last = f"fetch failed: {type(e).__name__}"
-        if attempt < retries:
-            time.sleep(2 ** attempt)
-    else:
-        return "", last or "fetch failed"
+    try:
+        body = fetch(url, headers=HEADERS, timeout=FETCH_TIMEOUT, max_bytes=MAX_PAGE_BYTES, retries=retries).body
+    except FetchError as e:
+        return "", e.message
 
     try:
         soup = BeautifulSoup(body.decode("utf-8", errors="replace"), "html.parser")

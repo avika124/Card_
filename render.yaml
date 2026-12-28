@@ -9,8 +9,16 @@ services:
         sync: false
       - key: SECRET_KEY
         generateValue: true
+      - key: APP_ENV
+        value: production
       - key: FRONTEND_ORIGIN
         value: https://card-compliance.vercel.app
+      # Optional. Creates the first administrator, or restores access if every
+      # administrator is locked out. Set both in the dashboard, never in this file.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
       - key: DATA_DIR
         value: /var/data
       - key: MODEL

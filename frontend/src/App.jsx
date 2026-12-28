@@ -17,6 +17,7 @@ import Revenue from "./pages/Revenue";
 import Analytics from "./pages/Analytics";
 import AuditLog from "./pages/AuditLog";
 import Settings from "./pages/Settings";
+import ChangePassword from "./pages/ChangePassword";
 
 const REVIEW_ROLES = ["compliance", "legal", "admin"];
 
@@ -26,6 +27,7 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/change-password" element={<ProtectedRoute><ChangePassword /></ProtectedRoute>} />
           <Route
             element={
               <ProtectedRoute>

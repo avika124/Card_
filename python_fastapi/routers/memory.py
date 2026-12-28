@@ -1,5 +1,4 @@
 import os
-import tempfile
 from pathlib import Path
 from typing import Optional
 
@@ -9,6 +8,7 @@ from core.database import log_action
 from rag.rag_compliance import RAGComplianceChecker
 from rag.company_memory import DOC_TYPES
 from python_fastapi.auth import get_current_user, require_roles
+from core.uploads import REFERENCE_TYPES, check_text_length, read_upload
 
 router = APIRouter(prefix="/api/memory", tags=["memory"])
 
@@ -49,19 +49,14 @@ async def add_document(
     user: dict = Depends(require_roles("compliance", "legal", "admin")),
 ):
     checker = get_checker(user)
+    if not source.strip() or len(source) > 200:
+        raise HTTPException(400, "Give the document a name of up to 200 characters.")
     if file is not None:
-        suffix = Path(file.filename or "upload").suffix.lower()
-        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-            tmp.write(await file.read())
-            tmp_path = tmp.name
-        try:
-            n = checker.add_company_file(tmp_path, doc_type=doc_type, source=source, product=product, date=date, version=version)
-        finally:
-            os.unlink(tmp_path)
-    elif text and text.strip():
-        n = checker.add_company_document(text, source=source, doc_type=doc_type, product=product, date=date, version=version)
-    else:
+        _, text = await read_upload(file, allowed=REFERENCE_TYPES)
+    if not text or not text.strip():
         raise HTTPException(400, "Provide a file or text.")
+    n = checker.add_company_document(check_text_length(text), source=source.strip(), doc_type=doc_type,
+                                     product=product, date=date, version=version)
 
     log_action(user["id"], user["email"], "add_company_memory", "memory", source)
     return {"status": "ok", "chunks_added": n, "source": source}

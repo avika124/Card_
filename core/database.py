@@ -16,9 +16,8 @@ Tables:
 import os
 import sqlite3
 import json
-import hashlib
-import secrets
-from datetime import datetime, timezone
+import logging
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 from contextlib import contextmanager
@@ -27,12 +26,17 @@ _DATA_DIR = Path(os.environ["DATA_DIR"]) if os.environ.get("DATA_DIR") else Path
 DB_PATH = str(_DATA_DIR / "compliance.db")
 
 
+from core.security import hash_password, verify_password
+from core.settings import get_settings
+
+log = logging.getLogger("complyline.database")
+
+ROLES = ("submitter", "compliance", "legal", "admin")
+DEMO_PASSWORD = "password123"
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
-
-
-def _hash_password(password: str, salt: str) -> str:
-    return hashlib.sha256(f"{salt}{password}".encode()).hexdigest()
 
 
 @contextmanager
@@ -169,6 +173,16 @@ def init_db():
             created_at  TEXT NOT NULL
         );
 
+        CREATE TABLE IF NOT EXISTS login_attempts (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            email       TEXT NOT NULL,
+            ip_address  TEXT NOT NULL DEFAULT '',
+            succeeded   INTEGER NOT NULL DEFAULT 0,
+            attempted_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_login_attempts_email ON login_attempts(email, attempted_at);
+        CREATE INDEX IF NOT EXISTS idx_login_attempts_ip ON login_attempts(ip_address, attempted_at);
         CREATE INDEX IF NOT EXISTS idx_submissions_company ON submissions(company);
         CREATE INDEX IF NOT EXISTS idx_submissions_status ON submissions(status);
         CREATE INDEX IF NOT EXISTS idx_findings_submission ON findings(submission_id);
@@ -178,12 +192,7 @@ def init_db():
         """)
 
     _migrate(db_path_cols=True)
-
-    # Create default admin if no users exist
-    with get_db() as db:
-        count = db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        if count == 0:
-            _create_default_users(db)
+    _bootstrap_users()
 
 
 def _migrate(db_path_cols: bool = True):
@@ -192,6 +201,11 @@ def _migrate(db_path_cols: bool = True):
         cols = {r["name"] for r in db.execute("PRAGMA table_info(submissions)").fetchall()}
         if "analysis_error" not in cols:
             db.execute("ALTER TABLE submissions ADD COLUMN analysis_error TEXT DEFAULT ''")
+        user_cols = {r["name"] for r in db.execute("PRAGMA table_info(users)").fetchall()}
+        if "must_change_password" not in user_cols:
+            db.execute("ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0")
+        if "token_version" not in user_cols:
+            db.execute("ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0")
 
 
 def set_analysis_error(submission_id: str, message: str):
@@ -199,8 +213,24 @@ def set_analysis_error(submission_id: str, message: str):
         db.execute("UPDATE submissions SET analysis_error=? WHERE id=?", (message, submission_id))
 
 
-def _create_default_users(db):
-    """Seed default demo users."""
+def _bootstrap_users():
+    """First accounts. Production never creates accounts with a known password:
+    demo users are only seeded when SEED_DEMO_USERS is on outside production, and
+    the first real administrator comes from ADMIN_EMAIL / ADMIN_PASSWORD."""
+    settings = get_settings()
+    with get_db() as db:
+        count = db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+        if count == 0 and settings.seed_demo_users:
+            _create_demo_users(db)
+            log.warning("seeded demo accounts with a well-known password (SEED_DEMO_USERS is on)")
+
+    if settings.admin_email:
+        _ensure_admin(settings)
+    elif count == 0 and not settings.seed_demo_users:
+        log.warning("no user accounts exist: set ADMIN_EMAIL and ADMIN_PASSWORD to create the first administrator")
+
+
+def _create_demo_users(db):
     import uuid
     users = [
         ("admin@company.com",      "Admin User",       "admin",      "Acme Financial"),
@@ -209,37 +239,92 @@ def _create_default_users(db):
         ("marketing@company.com",  "Marketing Manager","submitter",  "Acme Financial"),
     ]
     for email, name, role, company in users:
-        uid = str(uuid.uuid4())
-        salt = secrets.token_hex(16)
-        pw_hash = _hash_password("password123", salt)
         db.execute(
             "INSERT INTO users(id,email,name,role,company,department,password_hash,salt,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
-            (uid, email, name, role, company, role.title(), pw_hash, salt, _now())
+            (str(uuid.uuid4()), email, name, role, company, role.title(), hash_password(DEMO_PASSWORD), "", _now())
         )
+
+
+def _ensure_admin(settings):
+    """Create the configured administrator, or restore access to it. This is also
+    the recovery path when every administrator is locked out."""
+    import uuid
+    with get_db() as db:
+        row = db.execute("SELECT * FROM users WHERE lower(email)=?", (settings.admin_email,)).fetchone()
+        if row:
+            matches, _ = verify_password(settings.admin_password, row["password_hash"], row["salt"])
+            if matches and row["is_active"] and row["role"] == "admin":
+                return
+            db.execute(
+                "UPDATE users SET password_hash=?, salt='', role='admin', is_active=1, must_change_password=0, "
+                "token_version=token_version+1 WHERE id=?",
+                (hash_password(settings.admin_password), row["id"]))
+            log.warning("administrator %s was restored from ADMIN_EMAIL / ADMIN_PASSWORD", settings.admin_email)
+            return
+        company = settings.admin_company
+        if not company:
+            existing = db.execute("SELECT company, COUNT(*) AS n FROM users GROUP BY company ORDER BY n DESC").fetchone()
+            company = existing["company"] if existing else "Default"
+        db.execute(
+            "INSERT INTO users(id,email,name,role,company,department,password_hash,salt,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+            (str(uuid.uuid4()), settings.admin_email, settings.admin_name, "admin", company, "Admin",
+             hash_password(settings.admin_password), "", _now()))
+        log.warning("created administrator %s from ADMIN_EMAIL / ADMIN_PASSWORD", settings.admin_email)
 
 
 # ── User functions ─────────────────────────────────────────────────────────────
 
-def authenticate_user(email: str, password: str) -> Optional[dict]:
+def get_user_by_email(email: str) -> Optional[dict]:
     with get_db() as db:
-        row = db.execute("SELECT * FROM users WHERE email=? AND is_active=1", (email,)).fetchone()
-        if not row:
-            return None
-        if _hash_password(password, row["salt"]) != row["password_hash"]:
-            return None
-        db.execute("UPDATE users SET last_login=? WHERE id=?", (_now(), row["id"]))
-        return dict(row)
+        row = db.execute("SELECT * FROM users WHERE lower(email)=?", (email.strip().lower(),)).fetchone()
+        return dict(row) if row else None
 
 
-def create_user(email, name, role, company, department, password) -> str:
-    import uuid
-    uid = str(uuid.uuid4())
-    salt = secrets.token_hex(16)
-    pw_hash = _hash_password(password, salt)
+def get_user(user_id: str) -> Optional[dict]:
+    with get_db() as db:
+        row = db.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def record_login(user_id: str):
+    with get_db() as db:
+        db.execute("UPDATE users SET last_login=? WHERE id=?", (_now(), user_id))
+
+
+def set_password(user_id: str, password: str, must_change: bool = False, end_sessions: bool = True):
+    """Store a new Argon2 hash. Ending sessions makes every token issued before now invalid."""
     with get_db() as db:
         db.execute(
-            "INSERT INTO users(id,email,name,role,company,department,password_hash,salt,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
-            (uid, email, name, role, company, department, pw_hash, salt, _now())
+            "UPDATE users SET password_hash=?, salt='', must_change_password=?, token_version=token_version+? WHERE id=?",
+            (hash_password(password), 1 if must_change else 0, 1 if end_sessions else 0, user_id))
+
+
+def require_password_change(user_id: str):
+    with get_db() as db:
+        db.execute("UPDATE users SET must_change_password=1 WHERE id=?", (user_id,))
+
+
+def set_user_active(user_id: str, active: bool):
+    with get_db() as db:
+        db.execute("UPDATE users SET is_active=?, token_version=token_version+1 WHERE id=?",
+                   (1 if active else 0, user_id))
+
+
+def count_active_admins(company: str) -> int:
+    with get_db() as db:
+        return db.execute("SELECT COUNT(*) FROM users WHERE company=? AND role='admin' AND is_active=1",
+                          (company,)).fetchone()[0]
+
+
+def create_user(email, name, role, company, department, password, must_change: bool = False) -> str:
+    import uuid
+    uid = str(uuid.uuid4())
+    with get_db() as db:
+        db.execute(
+            "INSERT INTO users(id,email,name,role,company,department,password_hash,salt,created_at,must_change_password) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (uid, email.strip().lower(), name, role, company, department, hash_password(password), "", _now(),
+             1 if must_change else 0)
         )
     return uid
 
@@ -251,6 +336,37 @@ def get_users(company: Optional[str] = None) -> list:
         else:
             rows = db.execute("SELECT * FROM users ORDER BY company, name").fetchall()
         return [dict(r) for r in rows]
+
+
+# ── Sign-in attempts (rate limiting) ───────────────────────────────────────────
+
+def record_login_attempt(email: str, ip: str, succeeded: bool):
+    with get_db() as db:
+        db.execute("INSERT INTO login_attempts(email,ip_address,succeeded,attempted_at) VALUES(?,?,?,?)",
+                   (email.strip().lower()[:320], ip or "", 1 if succeeded else 0, _now()))
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+        db.execute("DELETE FROM login_attempts WHERE attempted_at < ?", (cutoff,))
+
+
+def recent_failed_logins(window_minutes: int, email: Optional[str] = None, ip: Optional[str] = None) -> int:
+    """Failed sign-ins inside the window. For an email, only failures since its last success count."""
+    since = (datetime.now(timezone.utc) - timedelta(minutes=window_minutes)).isoformat()
+    with get_db() as db:
+        if email is not None:
+            email = email.strip().lower()
+            last_ok = db.execute(
+                "SELECT MAX(attempted_at) FROM login_attempts WHERE email=? AND succeeded=1", (email,)).fetchone()[0]
+            return db.execute(
+                "SELECT COUNT(*) FROM login_attempts WHERE email=? AND succeeded=0 AND attempted_at > ?",
+                (email, max(since, last_ok or ""))).fetchone()[0]
+        return db.execute(
+            "SELECT COUNT(*) FROM login_attempts WHERE ip_address=? AND succeeded=0 AND attempted_at > ?",
+            (ip or "", since)).fetchone()[0]
+
+
+def clear_failed_logins(email: str):
+    with get_db() as db:
+        db.execute("DELETE FROM login_attempts WHERE email=? AND succeeded=0", (email.strip().lower(),))
 
 
 # ── Submission functions ───────────────────────────────────────────────────────
@@ -352,13 +468,19 @@ def get_conflicts(submission_id: str) -> list:
         ).fetchall()]
 
 
-def mark_false_positive(finding_id: str, table: str, reviewer: str):
+def mark_false_positive(finding_id: str, table: str, reviewer: str, company: str) -> bool:
+    """Flag a finding or conflict. Only rows that belong to the reviewer's company
+    are touched; returns False when there is no such row."""
+    owned = "submission_id IN (SELECT id FROM submissions WHERE company=?)"
     with get_db() as db:
         if table == "findings":
-            db.execute("UPDATE findings SET is_false_positive=1, reviewed_by=?, reviewed_at=? WHERE id=?",
-                       (reviewer, _now(), finding_id))
+            cur = db.execute(
+                f"UPDATE findings SET is_false_positive=1, reviewed_by=?, reviewed_at=? WHERE id=? AND {owned}",
+                (reviewer, _now(), finding_id, company))
         else:
-            db.execute("UPDATE conflicts SET is_false_positive=1 WHERE id=?", (finding_id,))
+            cur = db.execute(f"UPDATE conflicts SET is_false_positive=1 WHERE id=? AND {owned}",
+                             (finding_id, company))
+        return cur.rowcount > 0
 
 
 # ── Review functions ───────────────────────────────────────────────────────────

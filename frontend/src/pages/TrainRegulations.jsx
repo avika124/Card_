@@ -114,7 +114,7 @@ export default function TrainRegulations() {
             <form onSubmit={uploadFile}>
               <div className="field">
                 <label>File</label>
-                <input type="file" accept=".txt,.pdf,.docx" onChange={(e) => setUpFile(e.target.files[0])} />
+                <input type="file" accept=".txt,.md,.pdf,.docx" onChange={(e) => setUpFile(e.target.files[0])} />
               </div>
               <div className="field">
                 <label>Source name</label>

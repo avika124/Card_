@@ -1,7 +1,8 @@
 """Fixtures. The application seams and fakes live in tests/support.py."""
 import pytest
 
-from tests.support import DEMO_PASSWORD, SUBMITTER, FakeLLM, FakeWeb, drain_jobs, make_app, reset_state
+from tests.support import (DEMO_PASSWORD, GOOD_PASSWORD, SUBMITTER, FakeLLM, FakeWeb, drain_jobs, make_app,
+                           reload_settings, reset_state)
 
 
 
@@ -19,7 +20,11 @@ def web(monkeypatch):
     import time
 
     import requests
+    import socket
     fake = FakeWeb()
+    monkeypatch.setattr(socket, "getaddrinfo", fake.resolve)
+    for name in ("HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(requests.sessions.Session, "request",
                         lambda session, method, url, **kwargs: fake.request(method, url, **kwargs))
     monkeypatch.setattr(time, "sleep", lambda seconds: None)
@@ -32,6 +37,21 @@ def client(llm):
     reset_state()
     with TestClient(make_app()) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def production(monkeypatch, llm):
+    """A fresh install running with production settings (no demo accounts)."""
+    from fastapi.testclient import TestClient
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("ADMIN_EMAIL", "owner@bank.example")
+    monkeypatch.setenv("ADMIN_PASSWORD", GOOD_PASSWORD)
+    monkeypatch.setenv("ADMIN_COMPANY", "First Example Bank")
+    reset_state()
+    with TestClient(make_app()) as test_client:
+        yield test_client
+    monkeypatch.undo()
+    reload_settings()
 
 
 @pytest.fixture

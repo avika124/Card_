@@ -95,7 +95,7 @@ export default function CompanyMemory() {
             <div className="row">
               <div className="field">
                 <label>File</label>
-                <input type="file" accept=".txt,.pdf,.docx,.doc,.md" onChange={(e) => setFile(e.target.files[0])} />
+                <input type="file" accept=".txt,.pdf,.docx,.md" onChange={(e) => setFile(e.target.files[0])} />
               </div>
               <div className="field">
                 <label>Name *</label>

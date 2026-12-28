@@ -159,7 +159,7 @@ export default function Submit() {
           </div>
         ) : (
           <div className="field">
-            <input type="file" accept=".txt,.pdf,.docx,.doc" onChange={(e) => setFile(e.target.files[0])} />
+            <input type="file" accept=".txt,.pdf,.docx" onChange={(e) => setFile(e.target.files[0])} />
           </div>
         )}
 

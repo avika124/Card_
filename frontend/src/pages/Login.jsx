@@ -35,11 +35,11 @@ export default function Login() {
         <form onSubmit={onSubmit}>
           <div className="field">
             <label>Email</label>
-            <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" required />
+            <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" required />
           </div>
           <div className="field">
             <label>Password</label>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </div>
           <button className="btn-primary" style={{ width: "100%" }} disabled={busy} type="submit">
             {busy ? "Signing in…" : "Sign In"}

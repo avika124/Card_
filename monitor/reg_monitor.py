@@ -10,7 +10,6 @@ Run:
   python -m monitor.reg_monitor --daemon  (runs every 24h)
 """
 
-import os
 import re
 import sys
 import hashlib
@@ -20,12 +19,12 @@ from pathlib import Path
 from datetime import datetime
 from typing import Optional
 
-import requests
 from bs4 import BeautifulSoup
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from core.database import (get_reg_watches, update_watch_hash,
                             create_notification, get_users, log_action, add_reg_watch)
+from core.safe_fetch import FetchError, fetch
 
 HEADERS = {"User-Agent": "Mozilla/5.0 ComplianceMonitorBot/3.0"}
 
@@ -55,21 +54,13 @@ def _fetch_text(url: str, retries: int = 2):
     returns a non-None error string so the caller can surface it instead of
     silently treating a broken fetch as "nothing changed".
     """
-    last_exc = None
-    for attempt in range(retries + 1):
-        try:
-            resp = requests.get(url, headers=HEADERS, timeout=25)
-            resp.raise_for_status()
-            break
-        except requests.exceptions.RequestException as e:
-            last_exc = e
-            if attempt < retries:
-                time.sleep(2 ** attempt)  # 1s, 2s backoff
-    else:
-        return "", f"fetch failed after {retries + 1} attempts: {last_exc}"
+    try:
+        fetched = fetch(url, headers=HEADERS, timeout=25, retries=retries)
+    except FetchError as e:
+        return "", e.message
 
     try:
-        soup = BeautifulSoup(resp.text, "html.parser")
+        soup = BeautifulSoup(fetched.text(), "html.parser")
         for tag in soup.find_all(["script", "style", "nav", "footer", "aside", "header"]):
             tag.decompose()
         main = soup.find("main") or soup.find("article") or soup.body or soup

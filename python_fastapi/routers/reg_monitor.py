@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 
 from core.database import get_reg_watches, add_reg_watch, log_action
 from monitor.reg_monitor import run_once, _seed_default_watches
 from python_fastapi.auth import get_current_user, require_roles
 from python_fastapi.schemas import RegWatchRequest
+from core.safe_fetch import FetchError, check_url
 
 router = APIRouter(prefix="/api/reg-monitor", tags=["reg-monitor"])
 
@@ -15,7 +16,11 @@ def list_watches(user: dict = Depends(get_current_user)):
 
 @router.post("/watches")
 def add_watch(body: RegWatchRequest, user: dict = Depends(require_roles("compliance", "legal", "admin"))):
-    wid = add_reg_watch(user["company"], body.regulation, body.url, body.name, user["id"])
+    try:
+        url = check_url(body.url)
+    except FetchError as error:
+        raise HTTPException(400, f"That web address cannot be watched ({error.message}).")
+    wid = add_reg_watch(user["company"], body.regulation, url, body.name.strip(), user["id"])
     log_action(user["id"], user["email"], "add_reg_watch", "reg_watch", wid, body.name)
     return {"id": wid}
 

@@ -48,11 +48,18 @@ npm run dev
 
 Open http://localhost:5173
 
-**Demo login credentials (all passwords: password123):**
-- admin@company.com — Admin (all access)
-- compliance@company.com — Compliance Officer (review queue, decisions)
-- legal@company.com — Legal Counsel (review, escalate)
-- marketing@company.com — Submitter (submit docs, view own)
+**Accounts**
+
+- **Local development:** with `SEED_DEMO_USERS=true` in `.env` (the default in `.env.example`), four demo
+  accounts are created on first start: `admin@`, `compliance@`, `legal@` and `marketing@company.com`,
+  all with the password `password123`.
+- **Production (`APP_ENV=production`):** demo accounts are never created. Set `ADMIN_EMAIL` and
+  `ADMIN_PASSWORD` to create the first administrator, then add everyone else in **Settings → Users**.
+  The same two settings restore access if every administrator is locked out.
+
+Passwords are stored with Argon2 and must be at least 12 characters. An account whose password does not
+meet the rules, or that an administrator created or reset, is asked to choose a new one at sign-in.
+Five failed sign-ins lock that account's sign-in for 15 minutes.
 
 ## First Run Checklist
 

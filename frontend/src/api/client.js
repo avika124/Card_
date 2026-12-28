@@ -28,7 +28,8 @@ async function request(path, { method = "GET", body, isForm = false } = {}) {
     body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
   });
 
-  if (res.status === 401) {
+  // A 401 anywhere but the sign-in call itself means the session is over.
+  if (res.status === 401 && path !== "/auth/login") {
     onUnauthorized();
     throw new Error("Session expired. Please sign in again.");
   }
@@ -38,8 +39,13 @@ async function request(path, { method = "GET", body, isForm = false } = {}) {
     let message = `Request failed (${res.status})`;
     if (contentType.includes("application/json")) {
       const data = await res.json().catch(() => null);
-      message = data?.detail || message;
+      message = typeof data?.detail === "string" ? data.detail : message;
     }
+    if (res.status === 403 && message === "password_change_required") {
+      if (window.location.pathname !== "/change-password") window.location.assign("/change-password");
+      throw new Error("Choose a new password to continue.");
+    }
+    if (res.status === 422) message = "Some of the details entered are not valid.";
     throw new Error(message);
   }
 

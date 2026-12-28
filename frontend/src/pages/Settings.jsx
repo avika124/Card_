@@ -14,6 +14,8 @@ export default function Settings() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [slackStatus, setSlackStatus] = useState("");
+  const [resetFor, setResetFor] = useState(null);
+  const [resetPassword, setResetPassword] = useState("");
 
   function refresh() {
     api.get("/auth/users").then((d) => setUsers(d.users));
@@ -29,6 +31,29 @@ export default function Settings() {
       setSuccess(`Created: ${email}`);
       setEmail(""); setName(""); setDepartment(""); setPassword("");
       refresh();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function setActive(u, active) {
+    setError(""); setSuccess("");
+    try {
+      await api.post(`/auth/users/${u.id}/active`, { active });
+      setSuccess(`${u.email} is now ${active ? "active" : "deactivated"}.`);
+      refresh();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function submitReset(e, u) {
+    e.preventDefault();
+    setError(""); setSuccess("");
+    try {
+      await api.post(`/auth/users/${u.id}/reset-password`, { password: resetPassword });
+      setSuccess(`Password reset for ${u.email}. They will be asked to choose their own at next sign-in.`);
+      setResetFor(null); setResetPassword("");
     } catch (err) {
       setError(err.message);
     }
@@ -55,19 +80,41 @@ export default function Settings() {
 
       {tab === "users" && (
         <div>
+          {error && <div className="alert alert-error">{error}</div>}
+          {success && <div className="alert alert-success">{success}</div>}
           {users.map((u) => (
-            <div className="list-row" key={u.id}>
-              <div>
-                <strong>{u.name}</strong> · {u.email}
-                <div className="muted">{u.role.toUpperCase()} · {u.department || ""}</div>
+            <div key={u.id}>
+              <div className="list-row">
+                <div>
+                  <strong>{u.name}</strong> · {u.email}
+                  <div className="muted">
+                    {u.role.toUpperCase()} · {u.department || ""}
+                    {u.must_change_password ? " · must choose a new password" : ""}
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <span>{u.is_active ? "✅ Active" : "⏸️ Inactive"}</span>
+                  <button type="button" onClick={() => { setResetFor(resetFor === u.id ? null : u.id); setResetPassword(""); }}>
+                    Reset password
+                  </button>
+                  {u.id !== user.id && (
+                    <button type="button" onClick={() => setActive(u, !u.is_active)}>
+                      {u.is_active ? "Deactivate" : "Activate"}
+                    </button>
+                  )}
+                </div>
               </div>
-              <span>{u.is_active ? "✅ Active" : "⏸️ Inactive"}</span>
+              {resetFor === u.id && (
+                <form onSubmit={(e) => submitReset(e, u)} style={{ display: "flex", gap: 8, margin: "0 0 12px" }}>
+                  <input type="password" autoComplete="new-password" placeholder="Temporary password (12+ characters)"
+                         value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} style={{ flex: 1 }} required />
+                  <button className="btn-primary" type="submit">Set</button>
+                </form>
+              )}
             </div>
           ))}
           <hr className="divider" />
           <h3>Add User</h3>
-          {error && <div className="alert alert-error">{error}</div>}
-          {success && <div className="alert alert-success">{success}</div>}
           <form onSubmit={addUser}>
             <div className="row">
               <div className="field"><label>Email</label><input value={email} onChange={(e) => setEmail(e.target.value)} /></div>
@@ -85,7 +132,11 @@ export default function Settings() {
               </div>
               <div className="field"><label>Department</label><input value={department} onChange={(e) => setDepartment(e.target.value)} /></div>
             </div>
-            <div className="field"><label>Password</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+            <div className="field">
+              <label>Temporary password</label>
+              <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <div className="muted" style={{ marginTop: 4 }}>At least 12 characters. The new user chooses their own at first sign-in.</div>
+            </div>
             <button className="btn-primary" type="submit">Add User</button>
           </form>
         </div>
