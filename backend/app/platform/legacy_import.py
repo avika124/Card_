@@ -15,11 +15,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from sqlalchemy import String, insert, select
+from sqlalchemy import insert, select
 
 from backend.app.platform import schema
 from backend.app.platform.config import get_settings
-from backend.app.platform.db import new_id, now, tx
+from backend.app.platform.db import CleanString, CleanText, new_id, now, tx
 
 log = logging.getLogger("complyline.legacy_import")
 
@@ -38,18 +38,15 @@ def _time(value, required: bool = False) -> Optional[datetime]:
 
 
 def _fit(table, values: dict) -> dict:
-    """Make a row acceptable to the stricter new schema: no over-long strings and no
-    missing required text."""
+    """Make a row acceptable to the stricter new schema: no missing required text.
+    (Over-long values and NUL characters are handled by the column types.)"""
     out = {}
     for column in table.columns:
         if column.name not in values:
             continue
         value = values[column.name]
-        if isinstance(column.type, String):
-            if value is None and not column.nullable:
-                value = ""
-            if isinstance(value, str) and column.type.length:
-                value = value[:column.type.length]
+        if value is None and not column.nullable and isinstance(column.type, (CleanString, CleanText)):
+            value = ""
         out[column.name] = value
     return out
 
@@ -133,15 +130,21 @@ def _write(tables: dict, kb: dict, memory: dict) -> dict:
             return orgs[(row.get("company") or "Default").strip()[:200] or "Default"]
 
         # Accounts. Old password hashes are carried over and upgraded at the next sign-in.
-        user_ids, emails = existing(schema.users.c.id), existing(schema.users.c.email)
-        user_org: dict = dict(conn.execute(select(schema.users.c.id, schema.users.c.org_id)).all())
+        # An old account whose email already exists here is the same person: its
+        # submissions and reviews are attached to the existing account, not dropped.
+        current = conn.execute(select(schema.users.c.id, schema.users.c.email, schema.users.c.org_id)).all()
+        id_by_email = {row.email.lower(): row.id for row in current}
+        user_org: dict = {row.id: row.org_id for row in current}
+        user_map: dict = {row.id: row.id for row in current}       # old id -> id in this database
         rows = []
         for row in tables.get("users", []):
             email = (row.get("email") or "").strip().lower()
-            if not email or email in emails or row["id"] in user_ids:
+            if not email or row["id"] in user_map:
                 continue
-            emails.add(email)
-            user_ids.add(row["id"])
+            if email in id_by_email:
+                user_map[row["id"]] = id_by_email[email]
+                continue
+            id_by_email[email] = user_map[row["id"]] = row["id"]
             user_org[row["id"]] = org_of(row)
             rows.append(dict(
                 id=row["id"], org_id=org_of(row), email=email, name=row.get("name") or email,
@@ -153,30 +156,34 @@ def _write(tables: dict, kb: dict, memory: dict) -> dict:
                 token_version=int(row.get("token_version") or 0)))
         add(schema.users, rows)
 
+        def person(old_id):
+            return user_map.get(old_id)
+
         # Submissions and their results.
         submission_ids = existing(schema.submissions.c.id)
         submission_org: dict = dict(conn.execute(select(schema.submissions.c.id, schema.submissions.c.org_id)).all())
         rows = []
         for row in tables.get("submissions", []):
-            if row["id"] in submission_ids or row.get("submitted_by") not in user_ids:
+            if row["id"] in submission_ids or person(row.get("submitted_by")) is None:
                 continue
             submission_ids.add(row["id"])
-            submission_org[row["id"]] = org_of(row)
+            # A submission belongs to the organisation of the person who submitted it.
+            submission_org[row["id"]] = user_org[person(row["submitted_by"])]
             try:
                 regulations = json.loads(row.get("regulations") or "[]")
             except ValueError:
                 regulations = []
             rows.append(dict(
-                id=row["id"], org_id=org_of(row), title=row.get("title") or "Untitled",
+                id=row["id"], org_id=submission_org[row["id"]], title=row.get("title") or "Untitled",
                 document_text=row.get("document_text") or "", document_name=row.get("document_name") or "",
                 doc_type=row.get("doc_type") or "marketing", product=row.get("product") or "general",
-                channel=row.get("channel") or "general", submitted_by=row["submitted_by"],
+                channel=row.get("channel") or "general", submitted_by=person(row["submitted_by"]),
                 # An analysis that was running when the old version stopped cannot be resumed.
                 status="failed" if row.get("status") == "analyzing" else (row.get("status") or "pending"),
                 priority=row.get("priority") or "normal",
                 regulations=regulations if isinstance(regulations, list) else [],
                 run_conflict=bool(row.get("run_conflict", 1)), submitted_at=_time(row.get("submitted_at"), True),
-                reviewed_at=_time(row.get("reviewed_at")), reviewed_by=row.get("reviewed_by"),
+                reviewed_at=_time(row.get("reviewed_at")), reviewed_by=person(row.get("reviewed_by")),
                 analysis_error=("The analysis was interrupted by an upgrade. Please submit the document again."
                                 if row.get("status") == "analyzing" else row.get("analysis_error") or "")))
         add(schema.submissions, rows)
@@ -200,7 +207,7 @@ def _write(tables: dict, kb: dict, memory: dict) -> dict:
             issue=row.get("issue") or "", detail=row.get("detail") or "",
             regulatory_citation=row.get("regulatory_citation") or "", excerpt=row.get("excerpt") or "",
             recommendation=row.get("recommendation") or "", is_false_positive=bool(row.get("is_false_positive")),
-            reviewed_by=row.get("reviewed_by"), reviewed_at=_time(row.get("reviewed_at"))))
+            reviewed_by=person(row.get("reviewed_by")), reviewed_at=_time(row.get("reviewed_at"))))
         children("conflicts", schema.conflicts, lambda row, position: dict(
             id=row["id"], submission_id=row["submission_id"], position=position,
             severity=row.get("severity") or "low", category=row.get("category") or "",
@@ -209,9 +216,9 @@ def _write(tables: dict, kb: dict, memory: dict) -> dict:
             explanation=row.get("explanation") or "", recommendation=row.get("recommendation") or "",
             is_false_positive=bool(row.get("is_false_positive"))))
         children("reviews", schema.reviews, lambda row, position: dict(
-            id=row["id"], submission_id=row["submission_id"], reviewer_id=row.get("reviewer_id"),
+            id=row["id"], submission_id=row["submission_id"], reviewer_id=person(row.get("reviewer_id")),
             decision=row.get("decision") or "", notes=row.get("notes") or "",
-            reviewed_at=_time(row.get("reviewed_at"), True)) if row.get("reviewer_id") in user_ids else None)
+            reviewed_at=_time(row.get("reviewed_at"), True)) if person(row.get("reviewer_id")) else None)
 
         # Watched regulator pages.
         seen, rows, watch_org = existing(schema.reg_watches.c.id), [], {}
@@ -224,20 +231,24 @@ def _write(tables: dict, kb: dict, memory: dict) -> dict:
                 id=row["id"], org_id=org_of(row), regulation=row.get("regulation") or "general",
                 source_url=row.get("source_url") or "", source_name=row.get("source_name") or "",
                 last_content_hash=row.get("last_content_hash") or "", last_checked=_time(row.get("last_checked")),
-                created_by=row.get("created_by") or "system", is_active=bool(row.get("is_active", 1)),
+                created_by=person(row.get("created_by")) or row.get("created_by") or "system",
+                is_active=bool(row.get("is_active", 1)),
                 created_at=_time(row.get("created_at"), True)))
         add(schema.reg_watches, rows)
 
-        # The audit trail and notifications.
+        # The audit trail and notifications. An entry with no account behind it (a failed
+        # sign-in, a monitor entry) is given to the organisation when there is only one.
+        only_org = next(iter(set(orgs.values()))) if len(set(orgs.values())) == 1 else None
         seen, rows = existing(schema.audit_log.c.id), []
         for row in tables.get("audit_log", []):
             if row["id"] in seen:
                 continue
             seen.add(row["id"])
-            org_id = (user_org.get(row.get("user_id")) or watch_org.get(row.get("entity_id"))
-                      or submission_org.get(row.get("entity_id")))
+            org_id = (user_org.get(person(row.get("user_id"))) or watch_org.get(row.get("entity_id"))
+                      or submission_org.get(row.get("entity_id")) or only_org)
             rows.append(dict(
-                id=row["id"], org_id=org_id, user_id=row.get("user_id"), user_email=row.get("user_email"),
+                id=row["id"], org_id=org_id, user_id=person(row.get("user_id")) or row.get("user_id"),
+                user_email=row.get("user_email"),
                 action=row.get("action") or "", entity_type=row.get("entity_type") or "",
                 entity_id=row.get("entity_id") or "", detail=row.get("detail") or "",
                 ip_address=row.get("ip_address") or "", timestamp=_time(row.get("timestamp"), True)))
@@ -245,11 +256,12 @@ def _write(tables: dict, kb: dict, memory: dict) -> dict:
 
         seen, rows = existing(schema.notifications.c.id), []
         for row in tables.get("notifications", []):
-            if row["id"] in seen or row.get("user_id") not in user_org:
+            owner = person(row.get("user_id"))
+            if row["id"] in seen or owner is None:
                 continue
             seen.add(row["id"])
             rows.append(dict(
-                id=row["id"], org_id=user_org[row["user_id"]], user_id=row["user_id"], type=row.get("type") or "",
+                id=row["id"], org_id=user_org[owner], user_id=owner, type=row.get("type") or "",
                 title=row.get("title") or "", message=row.get("message") or "", link=row.get("link") or "",
                 is_read=bool(row.get("is_read")), created_at=_time(row.get("created_at"), True)))
         add(schema.notifications, rows)

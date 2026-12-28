@@ -30,8 +30,8 @@ services:
         value: https://card-compliance.vercel.app
       - key: APP_BASE_URL
         value: https://card-compliance.vercel.app
-      # Optional. Creates the first administrator, or restores access if every
-      # administrator is locked out. Set both in the dashboard, never in this file.
+      # Creates the first administrator. Setting a new ADMIN_PASSWORD later restores
+      # access if every administrator is locked out. Set both in the dashboard, never here.
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD

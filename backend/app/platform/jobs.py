@@ -130,18 +130,28 @@ def claim(worker_id: str) -> Optional[dict]:
         return one_row(conn.execute(select(jobs).where(jobs.c.id == job_id)))
 
 
-def _record(job_id: str, **values) -> None:
-    """Write a job's outcome. A short database outage must not leave a finished job
-    marked as running, so this keeps trying for about half a minute."""
+def _record(job: dict, **values) -> bool:
+    """Write a job's outcome. Only the run that currently holds the job may do so, so a
+    run that was presumed dead and replaced cannot overwrite its replacement.
+
+    A short database outage must not leave a finished job marked as running, so this
+    keeps trying for about half a minute.
+    """
+    mine = (jobs.c.id == job["id"]) & (jobs.c.status == "running") & (jobs.c.attempts == job["attempts"])
+    mine = mine & (jobs.c.locked_by == job["locked_by"] if job.get("locked_by") else jobs.c.locked_by.is_(None))
     for attempt in range(1, 8):
         try:
             with tx() as conn:
-                conn.execute(update(jobs).where(jobs.c.id == job_id).values(**values))
-            return
+                written = conn.execute(update(jobs).where(mine).values(**values)).rowcount == 1
+            if not written:
+                log.warning("job outcome not recorded: another run has taken the job over",
+                            extra={"job_id": job["id"], "kind": job["kind"]})
+            return written
         except OperationalError:
             if attempt == 7:
                 raise
             time.sleep(5)
+    return False
 
 
 def run_job(job: dict) -> str:
@@ -161,24 +171,31 @@ def run_job(job: dict) -> str:
                     extra={"job_id": job["id"], "kind": job["kind"], "attempt": job["attempts"], "error": message},
                     exc_info=not isinstance(error, PermanentJobError))
         if final:
-            _give_up(job, handler, message)
+            # A PermanentJobError carries wording written for the user; anything else may not.
+            _give_up(job, handler, message, shown=message if isinstance(error, PermanentJobError) else None)
             return "failed"
         delay = min(900, 30 * 2 ** (job["attempts"] - 1))
-        _record(job["id"], status="queued", locked_by=None, locked_at=None, last_error=message,
+        _record(job, status="queued", locked_by=None, locked_at=None, last_error=message,
                 run_after=now() + timedelta(seconds=delay))
         return "queued"
-    _record(job["id"], status="succeeded", locked_by=None, locked_at=None, finished_at=now(), last_error="",
+    _record(job, status="succeeded", locked_by=None, locked_at=None, finished_at=now(), last_error="",
             result=result if isinstance(result, dict) else None)
     log.info("job succeeded", extra={"job_id": job["id"], "kind": job["kind"], "attempt": job["attempts"],
                                      "seconds": round(time.monotonic() - started, 1)})
     return "succeeded"
 
 
-def _give_up(job: dict, handler: Optional[Handler], message: str) -> None:
-    _record(job["id"], status="failed", locked_by=None, locked_at=None, finished_at=now(), last_error=message)
+GAVE_UP_MESSAGE = "The work could not be completed. The error has been logged; please try again."
+
+
+def _give_up(job: dict, handler: Optional[Handler], message: str, shown: Optional[str] = None) -> None:
+    """Mark a job as failed for good. `message` is the technical detail kept on the job;
+    `shown` is what the job's owner may be told, when the cause is safe to show."""
+    if not _record(job, status="failed", locked_by=None, locked_at=None, finished_at=now(), last_error=message):
+        return
     if handler and handler.on_give_up:
         try:
-            handler.on_give_up(job["payload"] or {}, message)
+            handler.on_give_up(job["payload"] or {}, shown or GAVE_UP_MESSAGE)
         except Exception:
             log.exception("could not record the failure of job %s", job["id"])
 
@@ -196,7 +213,11 @@ def run_pending(worker_id: str = "inline", limit: int = 1000) -> int:
 
 
 def recover_stale() -> int:
-    """Put back jobs whose worker died or that ran far past their time limit."""
+    """Put back jobs whose worker has stopped reporting in.
+
+    A job that is merely slow is left alone while its worker is alive: handing it to a
+    second worker would run it twice at the same time.
+    """
     recovered = 0
     with tx() as conn:
         alive = set(conn.execute(select(worker_heartbeats.c.worker_id).where(
@@ -204,21 +225,41 @@ def recover_stale() -> int:
         running = all_rows(conn.execute(select(jobs).where(jobs.c.status == "running")))
     for job in running:
         locked_at = datetime.fromisoformat(job["locked_at"]) if job["locked_at"] else now()
-        overdue = now() - locked_at > timedelta(seconds=job["timeout_seconds"])
-        orphaned = job["locked_by"] not in alive and now() - locked_at > timedelta(seconds=WORKER_DEAD_AFTER_SECONDS)
-        if not (overdue or orphaned):
+        held_for = now() - locked_at
+        if job["locked_by"] in alive:
+            if held_for > timedelta(seconds=job["timeout_seconds"]):
+                log.error("job is running far past its expected time",
+                          extra={"job_id": job["id"], "kind": job["kind"], "minutes": int(held_for.total_seconds() / 60)})
             continue
-        reason = "ran past its time limit" if overdue else "its worker stopped"
+        if held_for <= timedelta(seconds=WORKER_DEAD_AFTER_SECONDS):
+            continue
         if job["attempts"] >= job["max_attempts"]:
-            _give_up(job, HANDLERS.get(job["kind"]), f"The job did not finish ({reason}).")
+            _give_up(job, HANDLERS.get(job["kind"]), "The job did not finish: its worker stopped.",
+                     shown="The work was interrupted before it finished. Please try again.")
         else:
             with tx() as conn:
-                conn.execute(update(jobs).where(jobs.c.id == job["id"], jobs.c.status == "running").values(
+                conn.execute(update(jobs).where(jobs.c.id == job["id"], jobs.c.status == "running",
+                                                jobs.c.attempts == job["attempts"]).values(
                     status="queued", locked_by=None, locked_at=None, run_after=now(),
-                    last_error=f"requeued: {reason}"))
-        log.warning("recovered a stale job", extra={"job_id": job["id"], "kind": job["kind"], "reason": reason})
+                    last_error="requeued: its worker stopped"))
+        log.warning("recovered a job whose worker stopped", extra={"job_id": job["id"], "kind": job["kind"]})
         recovered += 1
     return recovered
+
+
+# Extra periodic checks that areas register (for example: analyses that lost their job).
+HOUSEKEEPING: list = []
+
+
+def run_housekeeping() -> None:
+    recover_stale()
+    tick_schedules()
+    prune()
+    for check in HOUSEKEEPING:
+        try:
+            check()
+        except Exception:
+            log.exception("housekeeping check %s failed", getattr(check, "__name__", check))
 
 
 def prune() -> None:
@@ -368,9 +409,7 @@ class Worker:
         while not self._stop.is_set():
             try:
                 if not self._standing_aside():
-                    recover_stale()
-                    tick_schedules()
-                    prune()
+                    run_housekeeping()
             except Exception:
                 log.exception("worker housekeeping error")
             self._stop.wait(30)

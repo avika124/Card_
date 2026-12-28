@@ -159,8 +159,9 @@ def complete_json(*, purpose: str, system: str, user: str, schema: dict, max_tok
         _record(org_id, purpose, model, "error", started, error=str(error))
         raise LLMError("The AI service could not be reached.") from error
     except Exception as error:
-        _record(org_id, purpose, model, "error", started, error=str(error))
-        raise LLMError(str(error) or type(error).__name__) from error
+        log.exception("unexpected error calling the model")
+        _record(org_id, purpose, model, "error", started, error=f"{type(error).__name__}: {error}")
+        raise LLMError("The AI analysis failed unexpectedly. The error has been logged.") from error
 
     stop_reason = getattr(response, "stop_reason", "") or ""
     problem = None

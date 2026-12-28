@@ -53,8 +53,10 @@ def test_slack(user: dict = Depends(require_roles("admin"))):
 def operations(user: dict = Depends(require_roles("admin"))):
     """What the background system is doing: workers, queue, schedules, failed jobs."""
     def brief(job: dict) -> dict:
-        return {key: job[key] for key in ("id", "kind", "status", "attempts", "last_error", "created_at",
-                                          "finished_at")}
+        out = {key: job[key] for key in ("id", "kind", "status", "attempts", "created_at", "finished_at")}
+        # Shared jobs (pricing, schedules) belong to no organisation: show that they failed, not why.
+        out["last_error"] = job["last_error"] if job["org_id"] == user["org_id"] else ""
+        return out
     mine = [job for job in jobs.list_jobs(status="failed", limit=200) if job["org_id"] in (None, user["org_id"])]
     return {
         "workers": [{"kind": w["kind"], "last_seen_at": w["last_seen_at"]} for w in jobs.workers_alive()],

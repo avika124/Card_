@@ -15,7 +15,6 @@ from backend.app.regulations.catalog import describe
 log = logging.getLogger("complyline.compliance")
 
 RAG_TOP_K = 6
-CONFLICT_MAX_TOKENS = 4000
 
 COMPLIANCE_SYSTEM = """You are an expert credit card compliance attorney. Analyze the provided content and return ONLY valid JSON.
 
@@ -138,7 +137,7 @@ def check_conflicts(org_id: str, company_name: str, text: str, product: Optional
                 "conflicts": [], "consistent_items": [], "memory_empty": False}
     user = (f"COMPANY: {company_name}\n\nNEW DOCUMENT TO CHECK:\n{'─' * 60}\n{text[:4000]}\n{'─' * 60}\n{prior}")
     result = llm.complete_json(purpose="conflict_check", system=CONFLICT_SYSTEM, user=user,
-                               schema=CONFLICT_SCHEMA, max_tokens=CONFLICT_MAX_TOKENS, org_id=org_id)
+                               schema=CONFLICT_SCHEMA, org_id=org_id)
     result.setdefault("conflicts", [])
     result["prior_docs_checked"] = prior_total
     result["company"] = company_name
@@ -147,17 +146,17 @@ def check_conflicts(org_id: str, company_name: str, text: str, product: Optional
 
 def analyze(org_id: str, company_name: str, text: str, reg_ids: list, product: Optional[str] = None,
             run_conflict_check: bool = True) -> dict:
-    """The full check. A failed conflict check is reported inside the result; a failed
-    compliance check raises, because without it there is no result."""
+    """The full check. If either part cannot be completed this raises: a check that
+    did not run must never look like a check that found nothing."""
     result = check_compliance(org_id, text, reg_ids)
     conflict = None
     if run_conflict_check:
         try:
             conflict = check_conflicts(org_id, company_name, text, product=product)
-        except Exception as error:
-            log.warning("conflict check failed: %s", error)
-            conflict = {"has_conflicts": False, "conflict_risk": "none",
-                        "summary": f"Conflict check error: {error}", "conflicts": [], "consistent_items": []}
+        except llm.LLMError as error:
+            # The check was asked for. Reporting "no conflicts" when it did not run would be a false pass.
+            raise llm.LLMError(
+                f"The check against prior company communications could not be completed. {error}") from error
     if conflict:
         result["conflict_check"] = conflict
         result["has_prior_conflicts"] = conflict.get("has_conflicts", False)

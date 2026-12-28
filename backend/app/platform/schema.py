@@ -11,13 +11,13 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
-    String,
     Table,
-    Text,
     UniqueConstraint,
     text,
 )
 
+from backend.app.platform.db import CleanString as String
+from backend.app.platform.db import CleanText as Text
 from backend.app.platform.db import UTCDateTime, metadata
 
 _BIG_ID = BigInteger().with_variant(Integer, "sqlite")

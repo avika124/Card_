@@ -87,7 +87,8 @@ def test_a_failing_job_is_retried_later_then_given_up(queue):
     queue.run_pending()
     job = queue.get_job(job_id)
     assert job["status"] == "failed" and job["attempts"] == 2
-    assert gave_up == ["RuntimeError: upstream is down"]
+    assert "upstream is down" in job["last_error"]              # the detail stays with the job, for administrators
+    assert gave_up == [queue.GAVE_UP_MESSAGE]                   # the owner is told only that it failed
 
 
 def test_a_permanent_failure_is_not_retried(queue):
@@ -114,6 +115,34 @@ def test_a_job_whose_worker_died_is_picked_up_again(queue):
     assert queue.recover_stale() == 1 and queue.get_job(job_id)["status"] == "queued"
     queue.run_pending()
     assert ran == [1] and queue.get_job(job_id)["status"] == "succeeded"
+
+
+def test_a_slow_job_is_not_handed_to_a_second_worker_while_its_worker_is_alive(queue):
+    from backend.app.platform.db import tx
+    from backend.app.platform.schema import jobs as jobs_table
+    queue.register("test.slow", timeout_seconds=1)(lambda payload: None)
+    job_id, _ = queue.enqueue("test.slow")
+    queue.beat("busy-worker", "worker")
+    queue.claim("busy-worker")
+    with tx() as conn:
+        conn.execute(update(jobs_table).values(locked_at=queue.now() - timedelta(minutes=30)))
+    assert queue.recover_stale() == 0 and queue.get_job(job_id)["status"] == "running"
+    assert queue.claim("second-worker") is None
+
+
+def test_a_replaced_run_cannot_overwrite_the_run_that_replaced_it(queue):
+    from backend.app.platform.db import tx
+    from backend.app.platform.schema import jobs as jobs_table
+    queue.register("test.noop", max_attempts=3)(lambda payload: {"by": "anyone"})
+    job_id, _ = queue.enqueue("test.noop")
+    first = queue.claim("worker-a")
+    with tx() as conn:                                          # worker-a is presumed dead; the job is put back
+        conn.execute(update(jobs_table).values(status="queued", locked_by=None, locked_at=None))
+    second = queue.claim("worker-b")
+    assert queue.run_job(first) == "succeeded"                  # worker-a was alive after all and finishes late
+    assert queue.get_job(job_id)["status"] == "running" and queue.get_job(job_id)["locked_by"] == "worker-b"
+    queue.run_job(second)
+    assert queue.get_job(job_id)["status"] == "succeeded"
 
 
 def test_two_workers_never_take_the_same_job(queue):
@@ -173,6 +202,58 @@ def test_a_cut_off_reply_fails_the_submission_with_a_clear_reason(client, auth, 
     assert status["status"] == "failed" and "cut off" in status["error"]
     ops = client.get("/api/admin/operations", headers=auth(ADMIN)).json()
     assert [job["kind"] for job in ops["failed_jobs"]] == ["compliance.analyze_submission"]
+
+
+def test_a_conflict_check_that_cannot_run_fails_the_submission_instead_of_passing_it(client, auth, llm, monkeypatch):
+    client.post("/api/memory/documents", data={"source": "Agreement 2025", "text": "The annual fee is $95. " * 30},
+                headers=auth(COMPLIANCE))
+    real = llm._create
+
+    def create(**kwargs):
+        if "PRIOR communications" in str(kwargs.get("system")):
+            llm.stop_reason = "max_tokens"                      # the conflict reply is cut off
+        return real(**kwargs)
+
+    monkeypatch.setattr(llm, "_create", create)
+    data = {"title": "With conflicts", "text": "No annual fee, ever.", "regulations": "udaap", "run_conflict": "true"}
+    sid = client.post("/api/submissions", data=data, headers=auth(SUBMITTER)).json()["id"]
+    drain_jobs()
+    status = client.get(f"/api/submissions/{sid}/status", headers=auth(SUBMITTER)).json()
+    assert status["status"] == "failed" and "prior company communications" in status["error"]
+
+
+def test_an_unexpected_failure_tells_the_submitter_nothing_internal(client, auth, llm):
+    llm.error = RuntimeError("secret-internal-detail at /srv/app/llm.py")
+    data = {"title": "Oops", "text": "0% intro APR.", "regulations": "udaap", "run_conflict": "false"}
+    sid = client.post("/api/submissions", data=data, headers=auth(SUBMITTER)).json()["id"]
+    drain_jobs()
+    status = client.get(f"/api/submissions/{sid}/status", headers=auth(SUBMITTER)).json()
+    assert status["status"] == "failed" and status["error"] and "secret-internal-detail" not in status["error"]
+
+
+def test_a_submission_that_lost_its_job_is_queued_again(client, auth, llm):
+    from backend.app.compliance.jobs import requeue_lost_analyses
+    from backend.app.platform.db import tx
+    from backend.app.platform.schema import jobs as jobs_table
+    data = {"title": "Lost", "text": "0% intro APR.", "regulations": "udaap", "run_conflict": "false"}
+    sid = client.post("/api/submissions", data=data, headers=auth(SUBMITTER)).json()["id"]
+    assert requeue_lost_analyses(older_than_seconds=0) == 0     # it has a job: nothing to do
+    with tx() as conn:                                          # the job never made it into the queue
+        conn.execute(jobs_table.delete())
+    assert requeue_lost_analyses(older_than_seconds=600) == 0   # too recent: the job may still be on its way
+    assert requeue_lost_analyses(older_than_seconds=0) == 1 and requeue_lost_analyses(older_than_seconds=0) == 0
+    drain_jobs()
+    assert client.get(f"/api/submissions/{sid}/status", headers=auth(SUBMITTER)).json()["finding_count"] == 3
+
+
+def test_text_the_database_would_refuse_is_cleaned_not_rejected(client, auth):
+    data = {"title": "Odd\x00 title", "text": "0% intro\x00 APR.", "regulations": "udaap", "run_conflict": "false"}
+    reply = client.post("/api/submissions", data=data, headers=auth(SUBMITTER))
+    assert reply.status_code == 200
+    detail = client.get(f"/api/submissions/{reply.json()['id']}", headers=auth(SUBMITTER)).json()["submission"]
+    assert detail["title"] == "Odd title" and detail["document_text"] == "0% intro APR."
+    too_long = client.post("/api/submissions", data={**data, "channel": "c" * 80}, headers=auth(SUBMITTER))
+    assert too_long.status_code == 400 and "Channel is too long" in too_long.json()["detail"]
 
 
 # ── AI client ───────────────────────────────────────────────────────────────

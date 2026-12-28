@@ -7,7 +7,7 @@ database, so a restart in the middle of an analysis does not lose it.
 import logging
 
 from backend.app.compliance import repo, service
-from backend.app.documents.repo import get_submission, update_submission_status
+from backend.app.documents.repo import get_submission, update_submission_status, waiting_for_analysis
 from backend.app.identity.repo import REVIEWER_ROLES, get_user
 from backend.app.platform import jobs
 from backend.app.platform.audit import log_action, notify_roles
@@ -42,6 +42,9 @@ def analyze_submission(payload: dict) -> dict:
     except LLMError as error:
         raise jobs.PermanentJobError(str(error)) from error
 
+    current = get_submission(submission["id"])
+    if not current or current["status"] != "analyzing":
+        return {"skipped": True}        # finished by another run in the meantime: keep that result
     repo.save_results(submission["id"], result.get("findings", []),
                       (result.get("conflict_check") or {}).get("conflicts", []))
     update_submission_status(submission["id"], "pending", analysis_error="")
@@ -54,3 +57,20 @@ def analyze_submission(payload: dict) -> dict:
     log_action(submission["submitted_by"], submitter.get("email"), "submit", "submission", submission["id"],
                title, org_id=submission["org_id"])
     return {"overall_risk": result.get("overall_risk"), "findings": len(result.get("findings", []))}
+
+
+def requeue_lost_analyses(older_than_seconds: int = 120) -> int:
+    """A submission waiting for its analysis with no job behind it would wait for ever
+    (the job could not be queued, or the data was moved between databases). Queue it."""
+    queued = 0
+    for submission_id, org_id in waiting_for_analysis(older_than_seconds):
+        if not jobs.is_active(f"analyze:{submission_id}"):
+            _, created = jobs.enqueue(KIND, {"submission_id": submission_id}, org_id=org_id,
+                                      dedupe_key=f"analyze:{submission_id}")
+            queued += created
+    if queued:
+        log.warning("queued %d analyses that had no job", queued)
+    return queued
+
+
+jobs.HOUSEKEEPING.append(requeue_lost_analyses)

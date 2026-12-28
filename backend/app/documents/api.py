@@ -53,6 +53,10 @@ async def submit_document(
         raise HTTPException(400, f"Unknown regulation: {', '.join(unknown[:5])}.")
     if len(title) > 300:
         raise HTTPException(400, "Title is too long (300 characters at most).")
+    for label, value, limit in (("Document type", doc_type, 64), ("Product", product, 200),
+                                ("Channel", channel, 64), ("Priority", priority, 32)):
+        if len(value) > limit:
+            raise HTTPException(400, f"{label} is too long ({limit} characters at most).")
 
     doc_name = "Pasted Text"
     doc_text = check_text_length(text or "")

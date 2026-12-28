@@ -62,11 +62,14 @@ Open http://localhost:5173
   all with the password `password123`.
 - **Production (`APP_ENV=production`):** demo accounts are never created. Set `ADMIN_EMAIL` and
   `ADMIN_PASSWORD` to create the first administrator, then add everyone else in **Settings → Users**.
-  The same two settings restore access if every administrator is locked out.
+  The password is applied when the two settings are first set and whenever they are changed, so an
+  administrator who then chooses their own password keeps it. If every administrator is locked out,
+  set a new `ADMIN_PASSWORD` and restart.
 
 Passwords are stored with Argon2 and must be at least 12 characters. An account whose password does not
 meet the rules, or that an administrator created or reset, is asked to choose a new one at sign-in.
-Five failed sign-ins lock that account's sign-in for 15 minutes.
+Five failed sign-ins lock that account's sign-in for 15 minutes. In production the published demo
+password (`password123`) never opens an account: an administrator has to reset that account first.
 
 ## First Run Checklist
 
@@ -210,7 +213,11 @@ Nothing needs to be done by hand. On its first start the new version:
 Earlier versions kept one copy of the knowledge base and company memory for everyone. After the import, the
 regulation text is given to every organisation and the company documents to the organisation with the most users.
 
-Any account still using a weak or default password must choose a new one at its next sign-in.
+Accounts carried over with the published demo password (`password123`) cannot sign in until an
+administrator resets them. If that is every account, set `ADMIN_EMAIL` (an existing or a new address) and
+`ADMIN_PASSWORD` on the API service: that account can then sign in and reset the others in
+**Settings → Users**. Any other account with a password shorter than 12 characters must choose a new one
+at its next sign-in.
 
 ## License
 MIT

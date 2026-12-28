@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from backend.app.identity.deps import create_token, get_current_user, require_roles, sanitize_user
 from backend.app.identity.repo import (
+    DEMO_PASSWORD,
     ROLES,
     EmailTaken,
     clear_failed_logins,
@@ -66,10 +67,17 @@ def login(body: LoginRequest, request: Request):
         log_action(user["id"] if user else None, email, "login_failed", ip=ip)
         raise HTTPException(401, _BAD_LOGIN)
 
+    if settings.is_production and body.password == DEMO_PASSWORD:
+        # That password is printed in the project's documentation. Letting it in, even
+        # only to choose a new one, would hand the account to whoever tries it first.
+        log_action(user["id"], email, "login_blocked_default_password", ip=ip)
+        raise HTTPException(403, "This account still has the default password, so sign-in is blocked. "
+                                 "An administrator must reset its password first.")
+
     record_login_attempt(email, ip, succeeded=True)
     if needs_rehash:
         set_password(user["id"], body.password, must_change=bool(user["must_change_password"]), end_sessions=False)
-    # A password that no longer meets the rules (the old default, for one) has to be replaced before anything else.
+    # A password that no longer meets the rules has to be replaced before anything else.
     if settings.is_production and password_problem(body.password, email):
         require_password_change(user["id"])
     record_login(user["id"])

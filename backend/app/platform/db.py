@@ -13,7 +13,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
-from sqlalchemy import DateTime, MetaData, create_engine, event
+from sqlalchemy import DateTime, MetaData, String, Text, create_engine, event
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.types import TypeDecorator
@@ -30,6 +30,34 @@ metadata = MetaData(naming_convention={
     "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
     "pk": "pk_%(table_name)s",
 })
+
+
+def _clean(value, length=None):
+    if isinstance(value, str):
+        if "\x00" in value:
+            value = value.replace("\x00", "")     # Postgres refuses NUL characters in text
+        if length and len(value) > length:
+            value = value[:length]
+    return value
+
+
+class CleanString(TypeDecorator):
+    """A short text column whose content can never make the database refuse a row:
+    NUL characters are removed and a value longer than the column is cut to fit."""
+    impl = String
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return _clean(value, self.impl.length)
+
+
+class CleanText(TypeDecorator):
+    """A long text column; NUL characters (which old PDF extractions contain) are removed."""
+    impl = Text
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        return _clean(value)
 
 
 class UTCDateTime(TypeDecorator):

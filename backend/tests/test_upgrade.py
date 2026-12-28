@@ -46,7 +46,7 @@ def _write_old_installation(data_dir: Path):
                    (uid, email, email.split("@")[0], role, company, "", digest, salt, WHEN, None))
     for sid, title, status in (("s1", "Spring flyer", "approved"), ("s2", "Stuck upload", "analyzing")):
         db.execute("INSERT INTO submissions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                   (sid, title, "0% intro APR", "Pasted Text", "marketing", "general", "general", "u2",
+                   (sid, title, "0% intro\x00 APR", "Pasted Text", "marketing", "general", "general", "u2",
                     "Acme Financial", status, "normal", '["udaap", "tila"]', 0, WHEN, None, None, ""))
     for fid, severity in (("f1", "low"), ("f2", "high")):
         db.execute("INSERT INTO findings VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -65,7 +65,7 @@ def _write_old_installation(data_dir: Path):
         (path / "docs.json").write_text(json.dumps(entries))
 
     store(data_dir / "json_db" / "regulations", {
-        "Reg Z_0_aaaa1111": {"text": "Creditors must disclose the APR.", "metadata": {
+        "Reg Z_0_aaaa1111": {"text": "Creditors must\x00 disclose the APR.", "metadata": {
             "source": "Reg Z", "regulation": "tila", "doc_type": "regulation", "chunk_idx": 0, "url": "https://x"}}})
     store(data_dir / "company_db" / "cm_marketing", {
         "cm_Spring flyer_0_bbbb2222": {"text": "No annual fee, ever.", "metadata": {
@@ -98,6 +98,8 @@ def test_data_from_the_previous_version_is_carried_over_once(llm):
             assert "interrupted" in status["error"]
 
             detail = client.get("/api/submissions/s1", headers=maria).json()
+            # Old PDF extractions left NUL characters in the text, which Postgres refuses.
+            assert detail["submission"]["document_text"] == "0% intro APR"
             assert [f["severity"] for f in detail["findings"]] == ["high", "low"]
             assert [r["decision"] for r in detail["reviews"]] == ["approved"]
 
@@ -154,3 +156,18 @@ def test_switching_from_the_sqlite_file_to_postgres_brings_the_data_along(llm, m
             chunks = client.get("/api/memory/stats", headers=maria).json()["total"]
     monkeypatch.undo()
     reload_settings()
+
+
+def test_an_old_account_whose_email_already_exists_keeps_its_records(llm):
+    """The same person, already created here (for example from ADMIN_EMAIL), must not lose
+    the submissions and reviews recorded under their old account."""
+    reset_state()
+    data_dir = Path(os.environ["DATA_DIR"])
+    with TestClient(make_app()):                       # first start, before the old data is in place
+        from backend.tests.support import add_user
+        add_user("Maria@Acme.example".lower(), role="submitter")
+    _write_old_installation(data_dir)                  # the old data carries maria@acme.example as user "u2"
+    with TestClient(make_app()) as client:
+        maria, user = _login(client, "maria@acme.example")
+        titles = {s["title"] for s in client.get("/api/submissions", headers=maria).json()["submissions"]}
+        assert titles == {"Spring flyer", "Stuck upload"} and user["id"] != "u2"

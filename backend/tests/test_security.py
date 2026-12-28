@@ -96,21 +96,44 @@ def test_production_has_no_demo_accounts_and_creates_the_configured_admin(produc
     assert user["must_change_password"] is False
 
 
-def test_configured_admin_regains_access_when_locked_out(production):
+def test_the_configured_admin_password_is_applied_when_set_or_changed_not_on_every_start(production, monkeypatch):
     from fastapi.testclient import TestClient
 
     from backend.tests.support import make_app
     headers = _headers(production, OWNER)
     production.post("/api/auth/change-password", headers=headers,
                     json={"current_password": GOOD_PASSWORD, "new_password": NEW_PASSWORD})
-    assert _login(production, OWNER, GOOD_PASSWORD).status_code == 401
-    with TestClient(make_app()) as restarted:                    # start-up restores the configured password
-        assert _login(restarted, OWNER, GOOD_PASSWORD).status_code == 200
+    with TestClient(make_app()) as restarted:                    # a restart keeps the password they chose
+        assert _login(restarted, OWNER, NEW_PASSWORD).status_code == 200
+        assert _login(restarted, OWNER, GOOD_PASSWORD).status_code == 401
+
+    recovery = "a different recovery passphrase"                 # locked out: the operator sets a new one
+    monkeypatch.setenv("ADMIN_PASSWORD", recovery)
+    reload_settings()
+    with TestClient(make_app()) as recovered:
+        assert _login(recovered, OWNER, recovery).status_code == 200
+        assert _login(recovered, OWNER, NEW_PASSWORD).status_code == 401
 
 
-def test_an_account_still_on_the_default_password_must_replace_it_first(production):
+def test_the_published_default_password_does_not_open_an_account_in_production(production):
     add_user("compliance@company.com", company="First Example Bank", password=DEMO_PASSWORD)
-    resp = _login(production, "compliance@company.com", DEMO_PASSWORD)
+    blocked = _login(production, "compliance@company.com", DEMO_PASSWORD)
+    assert blocked.status_code == 403 and "default password" in blocked.json()["detail"]
+    assert "token" not in blocked.json()
+
+    # An administrator resets it; the person then signs in and must choose their own.
+    owner = _headers(production, OWNER)
+    uid = next(u["id"] for u in production.get("/api/auth/users", headers=owner).json()["users"]
+               if u["email"] == "compliance@company.com")
+    assert production.post(f"/api/auth/users/{uid}/reset-password", headers=owner,
+                           json={"password": NEW_PASSWORD}).status_code == 200
+    resp = _login(production, "compliance@company.com", NEW_PASSWORD)
+    assert resp.status_code == 200 and resp.json()["user"]["must_change_password"] is True
+
+
+def test_an_account_whose_password_no_longer_meets_the_rules_must_replace_it_first(production):
+    add_user("compliance@company.com", company="First Example Bank", password="short-one")
+    resp = _login(production, "compliance@company.com", "short-one")
     assert resp.status_code == 200 and resp.json()["user"]["must_change_password"] is True
     headers = {"Authorization": f"Bearer {resp.json()['token']}"}
 
@@ -120,10 +143,10 @@ def test_an_account_still_on_the_default_password_must_replace_it_first(producti
     assert production.get("/api/auth/me", headers=headers).json()["must_change_password"] is True
 
     weak = production.post("/api/auth/change-password", headers=headers,
-                           json={"current_password": DEMO_PASSWORD, "new_password": "password1234"})
+                           json={"current_password": "short-one", "new_password": "password1234"})
     assert weak.status_code == 400
     changed = production.post("/api/auth/change-password", headers=headers,
-                              json={"current_password": DEMO_PASSWORD, "new_password": NEW_PASSWORD})
+                              json={"current_password": "short-one", "new_password": NEW_PASSWORD})
     assert changed.status_code == 200
     fresh = {"Authorization": f"Bearer {changed.json()['token']}"}
     assert production.get("/api/submissions", headers=fresh).status_code == 200

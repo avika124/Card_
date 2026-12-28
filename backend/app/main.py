@@ -18,6 +18,7 @@ load_dotenv(REPO_ROOT / ".env")
 
 from backend.app import registry  # noqa: E402,F401  (registers the background jobs)
 from backend.app.compliance.api import router as compliance_router  # noqa: E402
+from backend.app.compliance.jobs import requeue_lost_analyses  # noqa: E402
 from backend.app.documents.api import router as documents_router  # noqa: E402
 from backend.app.identity.api import router as identity_router  # noqa: E402
 from backend.app.identity.repo import bootstrap_users  # noqa: E402
@@ -40,6 +41,7 @@ def prepare_data() -> None:
     legacy_import.run()
     bootstrap_users()
     jobs.ensure_schedules()
+    requeue_lost_analyses(older_than_seconds=0)   # nothing else is running yet, so none is merely in flight
 
 
 @asynccontextmanager

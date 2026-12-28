@@ -1,4 +1,5 @@
 """Submitted documents."""
+from datetime import timedelta
 from typing import Optional
 
 from sqlalchemy import insert, select, update
@@ -55,3 +56,12 @@ def update_submission_status(submission_id: str, status: str, reviewed_by: Optio
         values["analysis_error"] = analysis_error
     with tx() as conn:
         conn.execute(update(submissions).where(submissions.c.id == submission_id).values(**values))
+
+
+def waiting_for_analysis(older_than_seconds: int = 0) -> list:
+    """(id, org_id) of every submission still waiting for its analysis."""
+    cutoff = now() - timedelta(seconds=older_than_seconds)
+    with tx() as conn:
+        return [tuple(row) for row in conn.execute(
+            select(submissions.c.id, submissions.c.org_id)
+            .where(submissions.c.status == "analyzing", submissions.c.submitted_at <= cutoff))]

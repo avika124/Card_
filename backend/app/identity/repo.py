@@ -1,4 +1,5 @@
 """Organisations, user accounts and sign-in attempts."""
+import hmac
 import logging
 from datetime import timedelta
 from typing import Optional
@@ -7,7 +8,7 @@ from sqlalchemy import delete, func, insert, select, update
 
 from backend.app.platform.config import get_settings
 from backend.app.platform.db import all_rows, new_id, now, one_row, tx
-from backend.app.platform.schema import login_attempts, organisations, users
+from backend.app.platform.schema import app_meta, login_attempts, organisations, users
 from backend.app.platform.security import hash_password, verify_password
 
 log = logging.getLogger("complyline.identity")
@@ -172,20 +173,39 @@ def bootstrap_users() -> None:
         log.warning("no user accounts exist: set ADMIN_EMAIL and ADMIN_PASSWORD to create the first administrator")
 
 
+_ADMIN_MARKER = "configured_admin"
+
+
 def _ensure_admin(settings) -> None:
-    """Create the configured administrator, or restore access to it. This is also
-    the recovery path when every administrator is locked out."""
+    """Create the configured administrator, or restore access to it.
+
+    The configured password is applied when ADMIN_EMAIL / ADMIN_PASSWORD are first
+    set and whenever they are changed, not on every start: an administrator who
+    then chooses their own password keeps it. To regain access when every
+    administrator is locked out, set a new ADMIN_PASSWORD and restart.
+    """
+    fingerprint = hmac.new(settings.secret_key.encode(),
+                           f"{settings.admin_email}\n{settings.admin_password}".encode(), "sha256").hexdigest()
     with tx() as conn:
+        applied = conn.execute(select(app_meta.c.value).where(app_meta.c.key == _ADMIN_MARKER)).scalar()
+
+        def remember():
+            conn.execute(delete(app_meta).where(app_meta.c.key == _ADMIN_MARKER))
+            conn.execute(insert(app_meta).values(key=_ADMIN_MARKER, value=fingerprint, updated_at=now()))
+
         row = conn.execute(select(users).where(users.c.email == settings.admin_email)).first()
         if row is not None:
-            matches, _ = verify_password(settings.admin_password, row.password_hash, row.salt)
-            if matches and row.is_active and row.role == "admin":
+            if applied == fingerprint:
                 return
-            conn.execute(update(users).where(users.c.id == row.id).values(
-                password_hash=hash_password(settings.admin_password), salt="", role="admin", is_active=True,
-                must_change_password=False, token_version=users.c.token_version + 1))
-            log.warning("administrator %s was restored from ADMIN_EMAIL / ADMIN_PASSWORD", settings.admin_email)
+            matches, _ = verify_password(settings.admin_password, row.password_hash, row.salt)
+            if not (matches and row.is_active and row.role == "admin"):
+                conn.execute(update(users).where(users.c.id == row.id).values(
+                    password_hash=hash_password(settings.admin_password), salt="", role="admin", is_active=True,
+                    must_change_password=False, token_version=users.c.token_version + 1))
+                log.warning("administrator %s was restored from ADMIN_EMAIL / ADMIN_PASSWORD", settings.admin_email)
+            remember()
             return
+        remember()
         company = settings.admin_company
         if not company:
             largest = conn.execute(
