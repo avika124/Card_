@@ -229,10 +229,14 @@ def _finding(item, current, benchmark, reg_max, status, opportunity, rec, delta=
     return f
 
 
-def analyze_revenue_opportunities(extracted: dict, tier: str) -> list:
-    """Emit findings comparing extracted terms to market and regulatory ceilings."""
+def analyze_revenue_opportunities(extracted: dict, tier: str, tiers: dict = None) -> list:
+    """Emit findings comparing extracted terms to market and regulatory ceilings.
+
+    `tiers` optionally replaces the static market table (same shape as TIERS),
+    e.g. with live competitor data. Regulatory constants are never overridden.
+    """
     F = []
-    spec = TIERS[tier]
+    spec = (tiers or TIERS)[tier]
     sh_first = REGULATORY_MAXIMUMS["card_act_late_fee_safe_harbor_first"]["value"]
     sh_subsq = REGULATORY_MAXIMUMS["card_act_late_fee_safe_harbor_subsequent"]["value"]
     mapr = REGULATORY_MAXIMUMS["mla_mapr_cap"]["value"]
@@ -727,15 +731,28 @@ QUASI_CASH_FINDING = {
 # Public entry point — full deterministic pipeline (no model call)
 # ─────────────────────────────────────────────────────────────────────────────
 
-def analyze(text: str, accounts: int = 100_000) -> dict:
+STATIC_BENCHMARK_SOURCE = {
+    "mode": "static",
+    "as_of": None,
+    "note": "Market benchmarks come from the static table built into the engine.",
+}
+
+
+def analyze(text: str, accounts: int = 100_000, tiers: dict = None,
+            benchmark_source: dict = None) -> dict:
     """Run the complete deterministic revenue/compliance pricing analysis.
 
     Regex extraction + fixed regulatory constants + arithmetic. No model is
     involved in any finding, citation, or number. Returns a structured dict.
+
+    `tiers` optionally supplies the market benchmark table (same shape as
+    TIERS) and `benchmark_source` describes where it came from; both default
+    to the static table so the engine runs fully offline.
     """
+    market = tiers or TIERS
     extracted = extract_terms(text)
     tier = classify_card_tier(extracted)
-    findings = analyze_revenue_opportunities(extracted, tier)
+    findings = analyze_revenue_opportunities(extracted, tier, market)
 
     # substitute the defensible quasi-cash finding for the placeholder
     findings = [QUASI_CASH_FINDING if f is None else f for f in findings]
@@ -756,7 +773,8 @@ def analyze(text: str, accounts: int = 100_000) -> dict:
     return {
         "engine": "deterministic",
         "tier": tier,
-        "comparables": TIERS[tier]["comparables"],
+        "comparables": market[tier]["comparables"],
+        "benchmark_source": benchmark_source or STATIC_BENCHMARK_SOURCE,
         "accounts_assumed": accounts,
         "initial_credit_line": credit_limit,
         "extracted_terms": {k: v for k, v in sorted(extracted.items())
