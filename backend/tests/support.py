@@ -25,6 +25,7 @@ os.environ["FRONTEND_ORIGIN"] = "https://app.example.com"
 os.environ["SEED_DEMO_USERS"] = "true"
 os.environ["EMBEDDED_WORKER"] = "off"          # the tests run queued jobs themselves (drain_jobs)
 os.environ["LOG_FORMAT"] = "text"
+os.environ["DATABASE_WAIT_SECONDS"] = "0"     # a database that is not there should fail the test at once
 # Set TEST_DATABASE_URL to run the suite against Postgres; otherwise a SQLite file is used.
 if os.environ.get("TEST_DATABASE_URL"):
     os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
@@ -199,6 +200,9 @@ class FakeWeb:
 
     def resolve(self, host, *args, **kwargs):
         import socket
+        if host in ("localhost", "127.0.0.1", "::1") and host not in self.dns:
+            # The test database lives on this machine; tests that probe loopback set self.dns.
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", args[0] if args else 0))]
         address = self.dns.get(host, "93.184.216.34")
         if address is None:
             raise socket.gaierror(f"no such host: {host}")

@@ -129,8 +129,10 @@ def one_row(result) -> Optional[dict]:
     return as_dict(result.first())
 
 
-def wait_until_reachable(timeout_seconds: int = 90) -> None:
+def wait_until_reachable(timeout_seconds: Optional[int] = None) -> None:
     """Wait for the database to accept connections (it may still be starting when we do)."""
+    if timeout_seconds is None:
+        timeout_seconds = get_settings().database_wait_seconds
     deadline = time.monotonic() + timeout_seconds
     while True:
         try:

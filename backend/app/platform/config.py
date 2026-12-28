@@ -67,6 +67,7 @@ class Settings:
     embedded_worker: str            # auto | on | off
     daily_jobs_utc_hour: int
     worker_concurrency: int         # how many background jobs run at the same time
+    database_wait_seconds: int      # how long start-up waits for the database to accept connections
     log_format: str                 # json | text
     log_level: str
     app_base_url: str
@@ -153,6 +154,7 @@ def load_settings() -> Settings:
         embedded_worker=embedded_worker,
         daily_jobs_utc_hour=min(23, _number("DAILY_JOBS_UTC_HOUR", 10, minimum=0)),
         worker_concurrency=min(16, _number("WORKER_CONCURRENCY", 4, minimum=1)),
+        database_wait_seconds=_number("DATABASE_WAIT_SECONDS", 90, minimum=0),
         log_format=(os.environ.get("LOG_FORMAT") or ("json" if production else "text")).strip().lower(),
         log_level=(os.environ.get("LOG_LEVEL") or "INFO").strip().upper(),
         app_base_url=(os.environ.get("APP_BASE_URL") or (origins[0] if origins else "http://localhost:5173")).rstrip("/"),

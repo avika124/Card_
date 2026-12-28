@@ -136,7 +136,7 @@ background jobs (`jobs.py`). Areas reach the database, the AI model and the job 
 
 ```bash
 pytest                      # SQLite
-TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/complyline_test pytest   # Postgres
+TEST_DATABASE_URL=postgresql://user:pass@127.0.0.1:5432/complyline_test pytest   # Postgres (use the address, not "localhost")
 ruff check backend
 ```
 
