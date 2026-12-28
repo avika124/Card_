@@ -1,20 +1,51 @@
-version: '3.8'
+# Local copy of the production setup: database, API and worker.
+#   docker compose up --build
 services:
-  complyline-api:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: complyline
+      POSTGRES_PASSWORD: complyline-local-only
+      POSTGRES_DB: complyline
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U complyline"]
+      interval: 5s
+      retries: 10
+
+  api:
     build: .
-    container_name: complyline-api
     ports:
       - "8000:8000"
-    environment:
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
-      - SECRET_KEY=${SECRET_KEY}
-      - APP_ENV=${APP_ENV:-development}
-      - SEED_DEMO_USERS=${SEED_DEMO_USERS:-false}
-      - ADMIN_EMAIL=${ADMIN_EMAIL:-}
-      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
-      - MODEL=${MODEL:-claude-sonnet-4-6}
-      - MAX_TOKENS=${MAX_TOKENS:-8000}
-      - FRONTEND_ORIGIN=${FRONTEND_ORIGIN:-http://localhost:5173}
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: &app-env
+      DATABASE_URL: postgresql://complyline:complyline-local-only@db:5432/complyline
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      SECRET_KEY: ${SECRET_KEY}
+      APP_ENV: ${APP_ENV:-development}
+      SEED_DEMO_USERS: ${SEED_DEMO_USERS:-false}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      MODEL: ${MODEL:-claude-sonnet-4-6}
+      MAX_TOKENS: ${MAX_TOKENS:-8000}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
     volumes:
       - ./data:/var/data
     restart: unless-stopped
+
+  worker:
+    build: .
+    command: python -m backend.worker.main
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *app-env
+      SERVICE_ROLE: worker
+    restart: unless-stopped
+
+volumes:
+  pgdata:

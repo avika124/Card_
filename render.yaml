@@ -1,17 +1,34 @@
+# Render Blueprint: the API, the background worker and the database.
+# Secrets marked "sync: false" are entered in the Render dashboard, never in this file.
+
+databases:
+  - name: complyline-db
+    databaseName: complyline
+    plan: 0.1c-256mb        # smallest paid plan; the free plan deletes its data after 30 days
+    postgresMajorVersion: "16"
+    ipAllowList: []         # reachable only from this account's own services
+
 services:
+  # The API. Its plan is whatever the service already runs on.
   - type: web
     name: complyline-api
-    env: docker
+    runtime: docker
     dockerfilePath: ./Dockerfile
-    plan: starter
+    healthCheckPath: /healthz
     envVars:
+      - key: APP_ENV
+        value: production
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: SECRET_KEY
         generateValue: true
-      - key: APP_ENV
-        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: complyline-db
+          property: connectionString
       - key: FRONTEND_ORIGIN
+        value: https://card-compliance.vercel.app
+      - key: APP_BASE_URL
         value: https://card-compliance.vercel.app
       # Optional. Creates the first administrator, or restores access if every
       # administrator is locked out. Set both in the dashboard, never in this file.
@@ -19,13 +36,42 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
-      - key: DATA_DIR
-        value: /var/data
       - key: MODEL
         value: claude-sonnet-4-6
       - key: MAX_TOKENS
         value: "8000"
+      - key: DATA_DIR
+        value: /var/data
+    # Holds the data written by the previous version of the app, which is imported
+    # into the database once, on the first start. Kept afterwards as a fallback copy.
     disk:
       name: complyline-data
       mountPath: /var/data
       sizeGB: 1
+
+  # Runs analyses and the daily jobs (competitor pricing, regulator pages).
+  # If it is stopped, the API runs those jobs itself.
+  - type: worker
+    name: complyline-worker
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerCommand: python -m backend.worker.main
+    plan: 0.5c-512mb
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SERVICE_ROLE
+        value: worker
+      - key: DATABASE_URL
+        fromDatabase:
+          name: complyline-db
+          property: connectionString
+      - key: ANTHROPIC_API_KEY
+        fromService:
+          name: complyline-api
+          type: web
+          envVarKey: ANTHROPIC_API_KEY
+      - key: MODEL
+        value: claude-sonnet-4-6
+      - key: MAX_TOKENS
+        value: "8000"

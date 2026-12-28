@@ -1,8 +1,10 @@
 # ComplyLine — Credit Card Compliance Platform
 
-A full production compliance platform for credit card teams — AI-powered document analysis, review workflow, company memory conflict detection, regulatory change monitoring, analytics, and audit trail.
+A compliance platform for credit card teams: AI-assisted document analysis, review workflow, company memory conflict detection, pricing analysis, regulatory change monitoring, analytics, and an audit trail.
 
-Backend: FastAPI REST API (Python). Frontend: React + Vite single-page app.
+Backend: FastAPI (Python) with Postgres and a background worker. Frontend: React + Vite single-page app.
+
+Results are decision support for qualified compliance staff, not legal advice. Every finding needs human sign-off.
 
 ## Features
 
@@ -12,7 +14,8 @@ Backend: FastAPI REST API (Python). Frontend: React + Vite single-page app.
 | 📋 Review workflow | Submit → Pending → Review → Approved/Rejected/Escalated |
 | 🏢 Company Memory | Upload prior marketing/policies, auto-check for contradictions |
 | 🧠 RAG Engine | Claude cites specific CFR sections using retrieved regulation text |
-| 🛰️ Reg Monitor | Watches CFPB, Fed, FFIEC, OCC for regulatory changes — auto-alerts |
+| 🛰️ Reg Monitor | Watches CFPB, Fed, FFIEC, OCC pages daily for changes and alerts reviewers |
+| 💵 Pricing analysis | Rule-based check of fees and rates against legal caps and live competitor pricing |
 | 🔔 Notifications | In-app + Slack + Email alerts for reviews, decisions, reg changes |
 | 📈 Analytics | Risk breakdown, top issues, submission trends, export reports |
 | 📜 Audit Log | Every action logged with user, timestamp, and detail |
@@ -26,16 +29,20 @@ Backend: FastAPI REST API (Python). Frontend: React + Vite single-page app.
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 
 cp .env.example .env
 # Edit .env — add ANTHROPIC_API_KEY and a random SECRET_KEY
 # Generate one with: python -c "import secrets; print(secrets.token_hex(32))"
 
-uvicorn python_fastapi.main:app --reload --port 8010
+uvicorn backend.app.main:app --reload --port 8010
 ```
 
 API docs at http://localhost:8010/docs
+
+With no `DATABASE_URL` set, the backend keeps its data in a SQLite file (`data/complyline.db`) and runs
+background jobs inside the API process, so this one command is the whole backend. To run the same layout
+as production (Postgres, API and a separate worker) use `docker compose up --build`.
 
 ### 2. Frontend (React + Vite)
 
@@ -82,43 +89,58 @@ Five failed sign-ins lock that account's sign-in for 15 minutes.
 
 ```
 .
-├── frontend/                    # React + Vite SPA
+├── frontend/                     # React + Vite single-page app
 │   └── src/{pages,components,context,api}
-├── python_fastapi/               # FastAPI REST API
-│   ├── main.py                   # App entrypoint, CORS, router wiring
-│   ├── auth.py                   # JWT sessions, role checks
-│   ├── docx_generator.py         # Color-coded DOCX report export
-│   └── routers/                  # auth, submissions, memory, kb, reg-monitor, analytics, notifications, audit, settings
-├── core/
-│   └── database.py               # SQLite: users, submissions, findings, reviews, audit
-├── rag/
-│   ├── knowledge_base.py         # Regulatory knowledge base (TF-IDF)
-│   ├── rag_compliance.py         # Claude + RAG compliance checker
-│   ├── company_memory.py         # Prior communications store
-│   └── conflict_detector.py      # Contradiction detection engine
-├── monitor/
-│   └── reg_monitor.py            # Regulatory change monitor (daemon/CLI)
-├── integrations/
-│   └── notifier.py               # Slack + Email notification dispatcher
-├── test-docs/                    # Chase-style sample documents for Company Memory
-├── requirements.txt               # Backend dependencies
-└── .env.example
+├── backend/
+│   ├── app/
+│   │   ├── main.py               # App entry point: start-up, middleware, routes
+│   │   ├── platform/             # Shared foundations: config, database, job queue, AI client,
+│   │   │                         #   audit log, logging, safe web fetching, data import
+│   │   ├── identity/             # Organisations, users, sign-in, roles
+│   │   ├── documents/            # Submissions, file text extraction, company memory
+│   │   ├── compliance/           # The analysis, findings, review decisions, reports, analytics
+│   │   ├── regulations/          # Regulation list, knowledge base, regulator change monitor
+│   │   ├── pricing/              # Deterministic pricing analysis (no AI)
+│   │   └── market/               # Competitor pricing read from public pages
+│   ├── worker/main.py            # Background worker: runs queued jobs and the daily schedules
+│   ├── migrations/               # Database schema versions (Alembic)
+│   └── tests/
+├── docs/                         # Architecture proposal and product overview
+├── test-docs/                    # Sample documents for Company Memory
+├── Dockerfile                    # One image for the API and the worker
+├── render.yaml                   # Render: API, worker and Postgres
+├── docker-compose.yml            # The same layout locally
+└── .github/workflows/ci.yml      # Lint, tests on SQLite and Postgres, frontend build, image build
 ```
 
-## Regulatory Monitor (Background Daemon)
+Each area under `backend/app/` keeps its own routes (`api.py`), storage (`repo.py`) and, where it has any,
+background jobs (`jobs.py`). Areas reach the database, the AI model and the job queue only through `platform/`.
 
-The same logic backing the in-app Reg Monitor page can also run standalone:
+## How the backend works
+
+- **Database.** Postgres when `DATABASE_URL` is set, otherwise a SQLite file. The schema is created and
+  upgraded automatically at start-up. Every row belongs to an organisation, and every query is limited to
+  the signed-in user's organisation. In Postgres the audit log cannot be edited or deleted.
+- **Background jobs.** Anything slow (a document analysis, re-reading competitor pages, checking regulator
+  pages) is a job stored in the database. A job survives a restart, is retried if it fails, and the same
+  work is never queued twice. The worker service runs them; if no worker is running, the API runs them itself.
+- **Daily schedule.** Competitor pricing and the watched regulator pages are re-read once a day
+  (`DAILY_JOBS_UTC_HOUR`, 10:00 UTC by default).
+- **AI model.** One client (`platform/llm.py`) makes every model call. It asks for a fixed JSON shape,
+  treats a cut-off or refused reply as a failure, never as a result, and logs token use and cost per call.
+  The model reads and explains text. Fees, rates, legal limits and pricing verdicts come from fixed rules.
+- **Health.** `GET /healthz` (process is up) and `GET /readyz` (database answers). Administrators can see
+  workers, queue, schedules and failed jobs at `GET /api/admin/operations`.
+
+## Tests
 
 ```bash
-# Seed default watches for your company
-python -m monitor.reg_monitor --seed "Acme Financial"
-
-# Run one check cycle
-python -m monitor.reg_monitor --run-once
-
-# Run as daemon (checks every 24h)
-python -m monitor.reg_monitor --daemon --interval 24
+pytest                      # SQLite
+TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/complyline_test pytest   # Postgres
+ruff check backend
 ```
+
+The tests never call the real AI service or the internet. CI runs them on both databases for every change.
 
 ## REST API
 
@@ -127,7 +149,8 @@ Full interactive docs at `/docs` once the backend is running. Key routes:
 ```
 POST   /api/auth/login
 GET    /api/auth/me
-POST   /api/submissions                 # submit + run compliance check
+POST   /api/submissions                 # submit; the analysis runs in the background
+GET    /api/submissions/{id}/status     # poll until the analysis is done
 GET    /api/submissions                 # list (filtered by role/company)
 GET    /api/submissions/{id}
 POST   /api/submissions/{id}/review     # approve/reject/escalate
@@ -139,7 +162,11 @@ POST   /api/kb/ingest-url
 GET    /api/reg-monitor/watches
 POST   /api/reg-monitor/run-check
 GET    /api/analytics
+POST   /api/revenue/analyze             # deterministic pricing analysis
+GET    /api/revenue/market              # competitor pricing benchmarks and their sources
 GET    /api/audit-log
+GET    /api/admin/operations            # workers, queue, schedules, failed jobs (admin)
+GET    /healthz, /readyz
 ```
 
 ## Notification Setup
@@ -159,11 +186,31 @@ SMTP_PASSWORD=your-app-password
 FROM_EMAIL=compliance@company.com
 ```
 
-## Deployment notes
+## Deploying
 
-- The backend uses SQLite + JSON-file vector stores (`data/`, `rag/company_db/`, `rag/json_db/`) — host it somewhere with a persistent disk (e.g. Render, Railway, Fly.io), not a pure serverless function platform.
-- `pandoc` must be installed on the backend host for `.docx`/`.doc` text extraction.
-- Set `FRONTEND_ORIGIN` (backend) and `VITE_API_URL` (frontend) to match wherever each is actually deployed.
+`render.yaml` describes the production setup on Render: the API (web service), a background worker and a
+Postgres database. The frontend is deployed separately (Vercel, root directory `frontend`).
+
+- Set `ANTHROPIC_API_KEY` on the API service in the dashboard. `SECRET_KEY` is generated. Optionally set
+  `ADMIN_EMAIL` and `ADMIN_PASSWORD` to create, or regain access to, an administrator.
+- Set `FRONTEND_ORIGIN` (backend) and `VITE_API_URL` (frontend) to wherever each is deployed.
+- Run exactly one API instance. Scale background work with the worker (`WORKER_CONCURRENCY`, or more workers).
+- `pandoc` must be available for Word documents; the Docker image installs it.
+
+### Upgrading an existing installation
+
+Nothing needs to be done by hand. On its first start the new version:
+
+1. creates the database schema;
+2. imports the data written by earlier versions (the `compliance.db` file and the `json_db/` and
+   `company_db/` folders in `DATA_DIR`) into the database. The old files are only read, never changed;
+3. if the service was running on the SQLite file and `DATABASE_URL` now points at an empty Postgres, copies
+   that data across once.
+
+Earlier versions kept one copy of the knowledge base and company memory for everyone. After the import, the
+regulation text is given to every organisation and the company documents to the organisation with the most users.
+
+Any account still using a weak or default password must choose a new one at its next sign-in.
 
 ## License
 MIT
