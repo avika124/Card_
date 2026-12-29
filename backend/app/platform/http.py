@@ -143,3 +143,32 @@ def _fetch_once(url: str, headers: dict, timeout: int, max_bytes: int) -> Page:
             finally:
                 resp.close()
     raise FetchError("refused", "refused: too many redirects")
+
+
+def post_form(url: str, data: dict, *, auth: Optional[tuple] = None, timeout: int = 15,
+              max_bytes: int = 1024 * 1024) -> Page:
+    """POST a form to a public https address and return the reply, whatever its status.
+
+    Used to exchange a sign-in code with an identity provider. The same address rules apply
+    as for fetch(); a redirect is refused rather than followed, so the form (which carries
+    a secret) can only ever go to the address that was checked.
+    """
+    target = check_url(url)
+    try:
+        with requests.Session() as session:
+            resp = session.request("POST", target, data=data, auth=auth, timeout=timeout, allow_redirects=False,
+                                   stream=True, headers={"Accept": "application/json"})
+            try:
+                if resp.is_redirect or resp.is_permanent_redirect:
+                    raise FetchError("refused", "refused: the address answered with a redirect")
+                body = resp.raw.read(max_bytes + 1, decode_content=True) if resp.raw is not None else resp.content
+                if len(body) > max_bytes:
+                    raise FetchError("too_large", "the reply was larger than expected")
+                return Page(url=target, status=resp.status_code, body=body,
+                            content_type=resp.headers.get("Content-Type", ""))
+            finally:
+                resp.close()
+    except requests.exceptions.Timeout:
+        raise FetchError("timeout", f"timed out after {timeout}s") from None
+    except requests.exceptions.RequestException as error:
+        raise FetchError("network", f"request failed: {type(error).__name__}") from None

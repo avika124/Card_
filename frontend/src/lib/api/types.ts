@@ -14,6 +14,8 @@ export interface User {
   last_login: string | null;
   is_active: boolean;
   must_change_password: boolean;
+  /** How this person can sign in: a password, the company's identity provider, or either. */
+  sign_in?: "password" | "sso" | "both";
 }
 
 export interface Session {
@@ -137,6 +139,44 @@ export interface Notification {
   link: string;
   is_read: boolean;
   created_at: string;
+}
+
+/** The single sign-on connection, as an administrator sees it. The secret is never sent. */
+export interface SsoConnection {
+  configured: boolean;
+  issuer?: string;
+  client_id?: string;
+  has_secret?: boolean;
+  secret_readable?: boolean;
+  domains?: string[];
+  default_role?: Role;
+  enabled?: boolean;
+  required?: boolean;
+  /** The address to register at the identity provider. */
+  redirect_uri: string;
+  roles: Role[];
+}
+
+/** The result of re-checking every seal of the audit log. */
+export interface AuditChain {
+  intact: boolean;
+  sealed_entries: number;
+  unsealed_entries: number;
+  problem: { seq: number; kind: string; detail: string } | null;
+  head_hash: string | null;
+  checked_at: string;
+}
+
+export interface SecurityOverview {
+  settings: {
+    passwords: { minimum_length: number; stored_as: string };
+    sign_in: { session_length_hours: number; lockout_after_failed_attempts: number; lockout_window_minutes: number };
+    organisation_separation: { enforced: boolean; mode: "database" | "application"; detail: string };
+    database: string;
+    environment: string;
+  };
+  audit_chain: AuditChain;
+  sso: SsoConnection;
 }
 
 export interface AuditEntry {

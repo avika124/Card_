@@ -4,7 +4,7 @@ import { TabIntro } from "@/app/SectionTabs";
 
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/controls";
-import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/feedback";
+import { Callout, EmptyState, ErrorState, SkeletonRows } from "@/components/ui/feedback";
 import { Select } from "@/components/ui/field";
 import { Toolbar } from "@/components/ui/section";
 import { Table, Td, Th, THead, Tr } from "@/components/ui/table";
@@ -13,13 +13,14 @@ import { api } from "@/lib/api/client";
 import type { AuditEntry } from "@/lib/api/types";
 import { formatDateTime, plural } from "@/lib/format";
 
-import { useAuditLog } from "./api";
+import { useAuditChain, useAuditLog } from "./api";
 import { actionLabel, detailText } from "./labels";
 
 const NONE: AuditEntry[] = [];
 
 export default function AuditLogPage() {
   const log = useAuditLog();
+  const chain = useAuditChain();
   const [search, setSearch] = useState("");
   const [action, setAction] = useState("all");
   const [exporting, setExporting] = useState(false);
@@ -53,8 +54,19 @@ export default function AuditLogPage() {
           </Button>
         }
       >
-        A record of who did what, and when. Entries cannot be edited or removed.
+        A record of who did what, and when. Entries cannot be edited or removed.{" "}
+        {chain.data?.intact && (
+          <span className="text-ink">
+            Checked just now: all {plural(chain.data.sealed_entries, "sealed entry is", "sealed entries are")} in place and unchanged.
+          </span>
+        )}
       </TabIntro>
+      {chain.data && !chain.data.intact && (
+        <Callout tone="danger" title="The audit log has been altered" className="mb-6">
+          {chain.data.problem?.detail} Entries are sealed in a chain, so this means the record was changed outside the
+          application. Tell your administrator and your hosting provider before relying on it.
+        </Callout>
+      )}
         <Toolbar>
           <p className="mr-auto text-sm text-ink-2" aria-live="polite">
             {log.isSuccess ? `${plural(shown.length, "entry", "entries")}${entries.length >= 500 ? " (the latest 500 are shown; export for more)" : ""}` : " "}

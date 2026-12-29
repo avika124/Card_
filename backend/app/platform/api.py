@@ -33,6 +33,12 @@ def audit_log(limit: int = 200, user: dict = Depends(require_reviewer)):
     return {"entries": audit.get_audit_log(user["org_id"], limit=limit)}
 
 
+@router.get("/api/audit-log/verify")
+def verify_audit_log(user: dict = Depends(require_reviewer)):
+    """Recompute every seal of the organisation's audit log and say whether it is intact."""
+    return audit.verify_chain(user["org_id"])
+
+
 @router.get("/api/notifications")
 def list_notifications(unread_only: bool = False, user: dict = Depends(get_current_user)):
     return {"notifications": audit.get_notifications(user["id"], unread_only=unread_only)}

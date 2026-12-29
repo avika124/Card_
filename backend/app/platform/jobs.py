@@ -21,6 +21,7 @@ from typing import Callable, Optional
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.exc import IntegrityError, OperationalError
 
+from backend.app.platform import tenancy
 from backend.app.platform.config import get_settings
 from backend.app.platform.db import all_rows, get_engine, new_id, now, one_row, tx
 from backend.app.platform.schema import jobs, schedules, worker_heartbeats
@@ -161,7 +162,9 @@ def run_job(job: dict) -> str:
     try:
         if handler is None:
             raise PermanentJobError(f"no handler is registered for {job['kind']!r}")
-        result = handler.run(job["payload"] or {})
+        # A job that belongs to an organisation can only touch that organisation's rows.
+        with tenancy.scoped(job["org_id"]):
+            result = handler.run(job["payload"] or {})
     except Exception as error:   # a failing job must never take the worker down
         message = f"{type(error).__name__}: {error}"[:2000]
         if isinstance(error, PermanentJobError):
@@ -195,7 +198,8 @@ def _give_up(job: dict, handler: Optional[Handler], message: str, shown: Optiona
         return
     if handler and handler.on_give_up:
         try:
-            handler.on_give_up(job["payload"] or {}, shown or GAVE_UP_MESSAGE)
+            with tenancy.scoped(job["org_id"]):
+                handler.on_give_up(job["payload"] or {}, shown or GAVE_UP_MESSAGE)
         except Exception:
             log.exception("could not record the failure of job %s", job["id"])
 

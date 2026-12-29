@@ -53,6 +53,10 @@ users = Table(
     Column("is_active", Boolean, nullable=False, server_default=text("true")),
     Column("must_change_password", Boolean, nullable=False, server_default=text("false")),
     Column("token_version", Integer, nullable=False, server_default="0"),
+    # How this person signs in: "password", or "sso" for an account that only the
+    # organisation's identity provider can open (it has no usable password).
+    Column("auth_method", String(16), nullable=False, server_default="password"),
+    Column("sso_subject", String(255), nullable=False, server_default=""),
 )
 
 login_attempts = Table(
@@ -142,6 +146,14 @@ audit_log = Table(
     Column("detail", Text, nullable=False, server_default=""),
     Column("ip_address", String(64), nullable=False, server_default=""),
     Column("timestamp", UTCDateTime, nullable=False, index=True),
+    # The seal. Entries of one organisation form a chain: each carries the hash of the one
+    # before it, so an entry cannot be changed or removed without breaking every later hash.
+    # Entries written before sealing began have none of the three.
+    Column("chain", String(64)),              # the organisation's id, or "system"
+    Column("seq", BigInteger),                # position in the chain, from 1
+    Column("prev_hash", String(64)),
+    Column("entry_hash", String(64)),
+    UniqueConstraint("chain", "seq"),
 )
 
 notifications = Table(
@@ -426,4 +438,35 @@ offer_wordings = Table(
     Column("text", Text, nullable=False),
     Column("created_by", String(64), ForeignKey("users.id"), nullable=False),
     Column("created_at", UTCDateTime, nullable=False),
+)
+
+
+# ── Single sign-on ──────────────────────────────────────────────────────────
+
+sso_connections = Table(
+    "sso_connections", metadata,
+    Column("org_id", String(64), ForeignKey("organisations.id"), primary_key=True),
+    Column("issuer", String(500), nullable=False),
+    Column("client_id", String(300), nullable=False),
+    Column("client_secret_enc", Text, nullable=False, server_default=""),   # encrypted; never returned by the API
+    Column("domains", JSON, nullable=False),            # email domains that sign in through this provider
+    Column("default_role", String(32), nullable=False, server_default="submitter"),
+    Column("enabled", Boolean, nullable=False, server_default=text("true")),
+    Column("required", Boolean, nullable=False, server_default=text("false")),   # password sign-in refused, except administrators
+    Column("updated_by", String(64)),
+    Column("updated_at", UTCDateTime, nullable=False),
+)
+
+# One row per sign-in attempt through a provider. `id` is the "state" value that goes
+# round with the browser; the rest never leaves the server.
+sso_logins = Table(
+    "sso_logins", metadata,
+    _id(), _org(),
+    Column("nonce", String(128), nullable=False),
+    Column("code_verifier", String(128), nullable=False),
+    Column("created_at", UTCDateTime, nullable=False, index=True),
+    Column("used_at", UTCDateTime),
+    Column("user_id", String(64)),
+    Column("exchange_hash", String(64), index=True),    # hash of the one-time code handed to the web app
+    Column("exchanged_at", UTCDateTime),
 )

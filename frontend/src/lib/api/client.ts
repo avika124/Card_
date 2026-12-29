@@ -57,8 +57,8 @@ async function send(path: string, { method = "GET", body, signal }: RequestOptio
     throw new ApiError("Could not reach the server. Check your connection and try again.", 0);
   }
 
-  // A 401 anywhere but the sign-in call itself means the session is over.
-  if (response.status === 401 && path !== "/auth/login") {
+  // A 401 anywhere but the sign-in calls themselves means the session is over.
+  if (response.status === 401 && path !== "/auth/login" && !path.startsWith("/auth/sso/")) {
     onSessionEnded();
     throw new ApiError("Your session has ended. Sign in again to continue.", 401);
   }

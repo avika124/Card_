@@ -26,3 +26,25 @@ class ResetPasswordRequest(BaseModel):
 
 class SetActiveRequest(BaseModel):
     active: bool
+
+
+class SSOStartRequest(BaseModel):
+    email: str = Field(max_length=320)
+
+
+class SSOExchangeRequest(BaseModel):
+    code: str = Field(max_length=200)
+
+
+class SSOConnectionRequest(BaseModel):
+    issuer: str = Field(max_length=500)
+    client_id: str = Field(max_length=300)
+    client_secret: str = Field(default="", max_length=2000)     # empty keeps the stored secret
+    domains: list[str] = Field(max_length=20)
+    default_role: str = "submitter"
+    enabled: bool = True
+    required: bool = False
+
+
+class SSOTestRequest(BaseModel):
+    issuer: str = Field(max_length=500)

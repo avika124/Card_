@@ -12,6 +12,9 @@ psycopg[binary]>=3.2,<4
 # Sign-in
 pyjwt>=2.8,<3
 argon2-cffi>=23.1
+# Single sign-on: verifies the identity provider's RSA/EC signatures on ID tokens (PyJWT needs it
+# for anything but shared-secret tokens) and encrypts the provider's client secret at rest.
+cryptography>=42
 
 # AI model client
 anthropic>=2.25,<3

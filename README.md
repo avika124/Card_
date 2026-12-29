@@ -11,6 +11,7 @@ Results are decision support for qualified compliance staff, not legal advice. E
 | Feature | Description |
 |---------|-------------|
 | 🔐 Multi-user auth | JWT sessions, role-based access: Admin, Compliance Officer, Legal, Submitter |
+| 🏦 Single sign-on | An organisation connects its own identity provider (OpenID Connect: Okta, Entra ID, Google Workspace) and can require it |
 | 📋 Review workflow | Submit → Pending → Review → Approved/Rejected/Escalated |
 | 🏢 Company Memory | Upload prior marketing/policies, auto-check for contradictions |
 | 🧠 RAG Engine | Claude cites specific CFR sections using retrieved regulation text |
@@ -19,7 +20,7 @@ Results are decision support for qualified compliance staff, not legal advice. E
 | 💵 Pricing analysis | Rule-based check of fees and rates against legal caps and live competitor pricing |
 | 🔔 Notifications | In-app + Slack + Email alerts for reviews, decisions, reg changes |
 | 📈 Analytics | Risk breakdown, top issues, submission trends, export reports |
-| 📜 Audit Log | Every action logged with user, timestamp, and detail |
+| 📜 Audit Log | Every action logged with user, timestamp, and detail; append-only and sealed in a hash chain; evidence pack for auditors |
 | ⚖️ 9 Regulations | UDAAP, TILA/Reg Z, ECOA/Reg B, FCRA, BSA/AML, PCI DSS, SCRA, Collections, SR 11-7 |
 | 📥 Export | Color-coded DOCX reports, JSON findings |
 
@@ -135,7 +136,22 @@ background jobs (`jobs.py`). Areas reach the database, the AI model and the job 
 
 - **Database.** Postgres when `DATABASE_URL` is set, otherwise a SQLite file. The schema is created and
   upgraded automatically at start-up. Every row belongs to an organisation, and every query is limited to
-  the signed-in user's organisation. In Postgres the audit log cannot be edited or deleted.
+  the signed-in user's organisation.
+- **Organisations kept apart twice.** On Postgres, each request and each background job is also bound to
+  its organisation in the database (`platform/tenancy.py`), and row-level security hides every other
+  organisation's rows from it, so a query that forgot its filter still returns nothing it should not.
+  This needs a database user that is not a superuser; if yours is one, set `DATABASE_ROLE` to an ordinary
+  role that owns the tables. Settings → Sign-in and security says whether it is in force. `TENANT_ISOLATION=off`
+  switches the binding off. On the SQLite file only the application's own filters apply.
+- **Audit log.** Entries cannot be changed or removed (a database trigger refuses it). Each carries a
+  SHA-256 hash of itself and of the entry before it, one chain per organisation, so an altered, removed
+  or inserted entry is found and reported with its number. Administrators can download an evidence pack
+  (the sealed log, a script that re-checks it without this system, who has access, the settings in force).
+- **Single sign-on.** OpenID Connect, authorization code with PKCE (`identity/sso.py`). The return address
+  to register at the provider is `<API address>/api/auth/sso/callback`; the API address is taken from
+  `PUBLIC_API_URL`, or from `RENDER_EXTERNAL_URL`, which Render sets by itself. The provider's client
+  secret is stored encrypted with a key derived from `SECRET_KEY`: if `SECRET_KEY` changes, an
+  administrator has to enter the client secret again.
 - **Background jobs.** Anything slow (a document analysis, re-reading competitor pages, checking regulator
   pages) is a job stored in the database. A job survives a restart, is retried if it fails, and the same
   work is never queued twice. The worker service runs them; if no worker is running, the API runs them itself.
@@ -238,6 +254,17 @@ Postgres database. The frontend is deployed separately (Vercel, root directory `
 - Set `FRONTEND_ORIGIN` (backend) and `VITE_API_URL` (frontend) to wherever each is deployed.
 - Run exactly one API instance. Scale background work with the worker (`WORKER_CONCURRENCY`, or more workers).
 - `pandoc` must be available for Word documents; the Docker image installs it.
+- `frontend/vercel.json` sends the site's security headers. Its Content-Security-Policy names the API's
+  address (`connect-src`). **If the API moves, change it there too**, or the browser will block every call.
+- `docs/security.md` is the overview for a bank's security review: each control, where it is tested, and
+  what is not in place.
+
+### Going back to an earlier version
+
+The database only ever gains tables and columns, and from this version on the application starts on a
+database that a newer version has upgraded. Versions before this one do not: they refuse to start on a
+newer database, so the host keeps the current version running. To undo a release from before that point,
+fix forward rather than roll back.
 
 ### Upgrading an existing installation
 

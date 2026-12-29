@@ -54,3 +54,14 @@ src/
 - **Menu and access:** `app/nav.ts` lists each page and the roles that see it. The backend enforces the
   same rules; hiding a menu item is a convenience, not the protection.
 - **Destructive actions** ask first (`ConfirmDialog`) and say what will be lost.
+
+## Sign-in and security
+
+- `features/auth/LoginPage.tsx` offers "Sign in with your company account": the API says where that
+  address signs in (`POST /auth/sso/start`) and the browser goes there (`lib/browser.ts`).
+- `features/auth/SsoReturnPage.tsx` (`/sso`) is where the identity provider's sign-in ends. The API puts a
+  one-time code after the `#` of the address; the page removes it from the address and swaps it for a session.
+- `features/admin/SecurityPage.tsx` (Settings → Sign-in and security, administrators) connects the
+  identity provider, shows the protections in force and downloads the evidence pack.
+- `vercel.json` sends the security headers. The Content-Security-Policy allows network calls only to the
+  site and to the API address named in it.

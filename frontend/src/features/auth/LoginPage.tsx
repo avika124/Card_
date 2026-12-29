@@ -4,7 +4,9 @@ import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/field";
+import { api } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
+import { browser } from "@/lib/browser";
 
 import { AuthLayout } from "./AuthLayout";
 import { PasswordInput } from "./PasswordInput";
@@ -17,6 +19,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     document.title = "Sign in · ComplyLine";
@@ -39,10 +42,27 @@ export default function LoginPage() {
     }
   }
 
+  /** Company sign-in: the server says where this address signs in, and the browser goes there. */
+  async function companySignIn() {
+    setError("");
+    if (!email.trim()) {
+      setError("Enter your work email first, then choose company sign-in.");
+      return;
+    }
+    setLeaving(true);
+    try {
+      const { url } = await api.post<{ url: string }>("/auth/sso/start", { email: email.trim() });
+      browser.goTo(url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not start company sign-in.");
+      setLeaving(false);
+    }
+  }
+
   return (
     <AuthLayout>
       <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">Sign in</h1>
-      <p className="mt-2 text-sm text-ink-2">Use the email and password your administrator gave you.</p>
+      <p className="mt-2 text-sm text-ink-2">Use your password, or your company account if your organisation has set that up.</p>
       <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
         {error && <Callout tone="danger">{error}</Callout>}
         <Field label="Email">
@@ -68,6 +88,9 @@ export default function LoginPage() {
         </Field>
         <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} disabled={!email || !password}>
           Sign in
+        </Button>
+        <Button type="button" size="lg" className="w-full" loading={leaving} onClick={companySignIn}>
+          Sign in with your company account
         </Button>
       </form>
       <p className="mt-8 text-13 text-ink-3">Forgotten your password? Ask an administrator to reset it.</p>

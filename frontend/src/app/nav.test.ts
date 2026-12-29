@@ -20,7 +20,7 @@ describe("navigationFor", () => {
 describe("tabsFor", () => {
   const settings = (role: Parameters<typeof navigationFor>[0]) => tabsFor(SETTINGS_TABS, role).map((tab) => tab.label);
   it("gives administrators every settings page and other reviewers only the audit log", () => {
-    expect(settings("admin")).toEqual(["People", "Organisation", "Market sources", "System status", "Audit log"]);
+    expect(settings("admin")).toEqual(["People", "Organisation", "Sign-in and security", "Market sources", "System status", "Audit log"]);
     expect(settings("legal")).toEqual(["Audit log"]);
     expect(settings("submitter")).toEqual([]);
   });

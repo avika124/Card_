@@ -39,6 +39,8 @@ const AuditLogPage = lazy(() => import("@/features/admin/AuditLogPage"));
 const UsersPage = lazy(() => import("@/features/admin/UsersPage"));
 const SettingsPage = lazy(() => import("@/features/admin/SettingsPage"));
 const SystemPage = lazy(() => import("@/features/admin/SystemPage"));
+const SecurityPage = lazy(() => import("@/features/admin/SecurityPage"));
+const SsoReturnPage = lazy(() => import("@/features/auth/SsoReturnPage"));
 
 const ADMIN = ["admin"] as const;
 
@@ -53,6 +55,7 @@ export default function App() {
             <Suspense fallback={<PageLoading />}>
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/sso" element={<SsoReturnPage />} />
                 <Route path="/change-password" element={<ProtectedRoute><ChangePasswordPage /></ProtectedRoute>} />
                 <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
                   <Route index element={<DashboardPage />} />
@@ -78,6 +81,7 @@ export default function App() {
                     <Route index element={<FirstTab tabs={SETTINGS_TABS} />} />
                     <Route path="people" element={<ProtectedRoute roles={ADMIN}><UsersPage /></ProtectedRoute>} />
                     <Route path="organisation" element={<ProtectedRoute roles={ADMIN}><SettingsPage /></ProtectedRoute>} />
+                    <Route path="security" element={<ProtectedRoute roles={ADMIN}><SecurityPage /></ProtectedRoute>} />
                     <Route path="market-sources" element={<ProtectedRoute roles={ADMIN}><SourcesPage /></ProtectedRoute>} />
                     <Route path="system" element={<ProtectedRoute roles={ADMIN}><SystemPage /></ProtectedRoute>} />
                     <Route path="audit-log" element={<AuditLogPage />} />

@@ -51,11 +51,39 @@ def make_app():
     return create_app()
 
 
+_APP_ROLE = "complyline_app_test"
+_role_ready = False
+
+
+def _act_as_an_ordinary_role():
+    """Row-level security does not apply to a superuser, and the database user in CI is one.
+    Make the app act as an ordinary role that owns the tables, so the suite runs with the
+    policies in force, as it does in production."""
+    global _role_ready
+    if _role_ready or not os.environ.get("DATABASE_URL", "").startswith("postgres"):
+        return
+    _role_ready = True
+    import psycopg
+    with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as conn:
+        if not conn.execute("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user").fetchone()[0]:
+            return                                  # already an ordinary user: nothing to arrange
+        if not conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (_APP_ROLE,)).fetchone():
+            conn.execute(f"CREATE ROLE {_APP_ROLE} NOLOGIN NOSUPERUSER NOBYPASSRLS")
+        foreign = conn.execute("SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner <> %s",
+                               (_APP_ROLE,)).fetchone()[0]
+        if foreign:
+            conn.execute("DROP SCHEMA public CASCADE")
+            conn.execute("CREATE SCHEMA public")
+        conn.execute(f"ALTER SCHEMA public OWNER TO {_APP_ROLE}")
+    os.environ["DATABASE_ROLE"] = _APP_ROLE
+
+
 def reset_state():
     """Empty every store so each test starts from a fresh install."""
     from sqlalchemy import inspect, text
 
     from backend.app.platform import db
+    _act_as_an_ordinary_role()
     from backend.app.platform.config import get_settings, reset_settings
     reset_settings()
     db.reset_engine()
@@ -196,6 +224,7 @@ class FakeWeb:
     def __init__(self):
         self.pages = {}
         self.requested = []
+        self.handlers = {}
         self.dns = {}              # host name -> IP address; anything else resolves to a public address
 
     def resolve(self, host, *args, **kwargs):
@@ -215,9 +244,21 @@ class FakeWeb:
     def set(self, url, html=None, status=200, error=None):
         self.pages[url] = (html, status, error, None)
 
+    def handle(self, url, handler):
+        """Answer requests to `url` with handler(method, kwargs) -> (status, body)."""
+        self.handlers[url] = handler
+
     def request(self, method, url, **kwargs):
         import requests
         self.requested.append(url)
+        if url in self.handlers:
+            status, body = self.handlers[url](method, kwargs)
+            resp = requests.models.Response()
+            resp.status_code, resp.url = status, url
+            resp._content = body if isinstance(body, bytes) else json.dumps(body).encode()
+            resp._content_consumed = True
+            resp.headers["Content-Type"] = "application/json"
+            return resp
         if url not in self.pages:
             raise requests.exceptions.ConnectionError(f"no fake page registered for {url}")
         html, status, error, location = self.pages[url]

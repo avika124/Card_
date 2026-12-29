@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api/client";
-import type { AuditEntry, Operations, Role, User } from "@/lib/api/types";
+import type { AuditChain, AuditEntry, Operations, Role, SecurityOverview, SsoConnection, User } from "@/lib/api/types";
 
 export function useAuditLog() {
   return useQuery({
@@ -52,4 +52,41 @@ export function useOperations() {
     queryFn: ({ signal }) => api.get<Operations>("/admin/operations", signal),
     refetchInterval: 10_000,
   });
+}
+
+/** Re-checks every seal of the audit log on the server. */
+export function useAuditChain() {
+  return useQuery({
+    queryKey: ["audit-log", "verify"],
+    queryFn: ({ signal }) => api.get<AuditChain>("/audit-log/verify", signal),
+  });
+}
+
+const SECURITY = ["security"] as const;
+
+export function useSecurity() {
+  return useQuery({ queryKey: SECURITY, queryFn: ({ signal }) => api.get<SecurityOverview>("/admin/security", signal) });
+}
+
+export interface SsoSettings {
+  issuer: string;
+  client_id: string;
+  /** Empty keeps the secret already saved. */
+  client_secret: string;
+  domains: string[];
+  default_role: Role;
+  enabled: boolean;
+  required: boolean;
+}
+
+function useSsoChange<TInput>(mutationFn: (input: TInput) => Promise<SsoConnection>) {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn, onSuccess: () => queryClient.invalidateQueries({ queryKey: SECURITY }) });
+}
+
+export const useSaveSso = () => useSsoChange((body: SsoSettings) => api.post<SsoConnection>("/admin/sso", body));
+export const useRemoveSso = () => useSsoChange(() => api.delete<SsoConnection>("/admin/sso"));
+
+export function useTestSso() {
+  return useMutation({ mutationFn: (issuer: string) => api.post<{ ok: boolean; detail: string }>("/admin/sso/test", { issuer }) });
 }

@@ -5,6 +5,7 @@ from datetime import timedelta
 from typing import Optional
 
 from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy.exc import IntegrityError
 
 from backend.app.platform.config import get_settings
 from backend.app.platform.db import all_rows, new_id, now, one_row, tx
@@ -74,13 +75,41 @@ def create_user(email: str, name: str, role: str, org_id: str, department: str, 
     def work(connection):
         if connection.execute(select(users.c.id).where(users.c.email == email)).first() is not None:
             raise EmailTaken(email)
-        connection.execute(insert(users).values(**values))
+        try:
+            connection.execute(insert(users).values(**values))
+        except IntegrityError:
+            # The address belongs to an account this organisation cannot see (another organisation's).
+            raise EmailTaken(email) from None
     if conn is not None:
         work(conn)
     else:
         with tx() as connection:
             work(connection)
     return values["id"]
+
+
+def create_sso_user(email: str, name: str, role: str, org_id: str, subject: str) -> str:
+    """An account that only the organisation's identity provider can open: it has no password."""
+    user_id = new_id()
+    try:
+        with tx() as conn:
+            conn.execute(insert(users).values(
+                id=user_id, org_id=org_id, email=email.strip().lower(), name=name, role=role, department="",
+                password_hash="", salt="", created_at=now(), is_active=True, must_change_password=False,
+                token_version=0, auth_method="sso", sso_subject=subject))
+    except IntegrityError:
+        raise EmailTaken(email) from None
+    return user_id
+
+
+def link_sso_subject(user_id: str, subject: str) -> None:
+    with tx() as conn:
+        conn.execute(update(users).where(users.c.id == user_id).values(sso_subject=subject))
+
+
+def get_user_by_sso_subject(org_id: str, subject: str) -> Optional[dict]:
+    with tx() as conn:
+        return one_row(conn.execute(_USER.where(users.c.org_id == org_id, users.c.sso_subject == subject)))
 
 
 def record_login(user_id: str) -> None:

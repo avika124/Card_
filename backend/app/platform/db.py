@@ -18,6 +18,7 @@ from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.types import TypeDecorator
 
+from backend.app.platform import tenancy
 from backend.app.platform.config import get_settings
 
 log = logging.getLogger("complyline.db")
@@ -117,8 +118,49 @@ def _build_engine() -> Engine:
             cursor.execute("PRAGMA busy_timeout=30000")
             cursor.close()
         return engine
-    return create_engine(settings.database_url, pool_pre_ping=True, pool_size=5, max_overflow=10,
-                         pool_recycle=1800)
+    engine = create_engine(settings.database_url, pool_pre_ping=True, pool_size=5, max_overflow=10,
+                           pool_recycle=1800)
+    enforce, role = settings.tenant_isolation == "on", settings.database_role
+
+    @event.listens_for(engine, "begin")
+    def _bind_transaction(connection):
+        """Tell the database which organisation this transaction is for. The row-level security
+        policies (migration 0004) read it, and hide every other organisation's rows from it."""
+        scope = tenancy.current() if enforce else tenancy.SYSTEM
+        if role:
+            connection.exec_driver_sql(
+                "SELECT set_config('role', %s, true), set_config('app.org_id', %s, true)", (role, scope))
+        else:
+            connection.exec_driver_sql("SELECT set_config('app.org_id', %s, true)", (scope,))
+    return engine
+
+
+def isolation_status() -> dict:
+    """Whether the database itself keeps organisations apart, and if not, why."""
+    settings = get_settings()
+    if settings.is_sqlite:
+        return {"enforced": False, "mode": "application",
+                "detail": "This installation runs on a SQLite file, which has no row-level security. "
+                          "Every query filters by organisation in the application."}
+    if settings.tenant_isolation != "on":
+        return {"enforced": False, "mode": "application", "detail": "Turned off by TENANT_ISOLATION=off."}
+    with tx() as conn:
+        role = conn.exec_driver_sql(
+            "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user").scalar()
+        tables = conn.exec_driver_sql(
+            "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = current_schema() AND c.relkind = 'r' AND c.relrowsecurity AND c.relforcerowsecurity"
+        ).scalar()
+    if role:
+        return {"enforced": False, "mode": "application", "tables": tables,
+                "detail": "The database user is allowed to bypass row-level security, so the policies have no "
+                          "effect. Set DATABASE_ROLE to a role without that right."}
+    if not tables:
+        return {"enforced": False, "mode": "application", "tables": 0,
+                "detail": "No table has row-level security yet. It is added by database migration 0004."}
+    return {"enforced": True, "mode": "database", "tables": tables,
+            "detail": f"Row-level security is on for {tables} tables. A transaction bound to one "
+                      "organisation cannot read or change another organisation's rows."}
 
 
 def reset_engine() -> None:
@@ -178,9 +220,21 @@ def migrate() -> None:
     """Bring the database schema up to date. Safe to call from several processes at once."""
     from alembic import command
     from alembic.config import Config
+    from alembic.runtime.migration import MigrationContext
+    from alembic.script import ScriptDirectory
 
     wait_until_reachable()
 
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
+    with get_engine().connect() as connection:
+        current = MigrationContext.configure(connection).get_current_revision()
+    known = {revision.revision for revision in ScriptDirectory.from_config(config).walk_revisions()}
+    if current is not None and current not in known:
+        # This is an older version started against a database a newer one has upgraded (a rollback).
+        # Newer versions only add to the schema, so run on it as it is rather than refuse to start.
+        logging.getLogger("complyline.db").warning(
+            "The database is at revision %s, which this version does not know. It was upgraded by a newer "
+            "version; starting without changing it.", current)
+        return
     command.upgrade(config, "head")

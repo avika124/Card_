@@ -171,3 +171,23 @@ def test_an_old_account_whose_email_already_exists_keeps_its_records(llm):
         maria, user = _login(client, "maria@acme.example")
         titles = {s["title"] for s in client.get("/api/submissions", headers=maria).json()["submissions"]}
         assert titles == {"Spring flyer", "Stuck upload"} and user["id"] != "u2"
+
+
+def test_an_older_version_still_starts_on_a_database_a_newer_one_upgraded():
+    """A rollback: the database is at a revision this code has never heard of."""
+    from sqlalchemy import text
+
+    from backend.app.platform import db
+    from backend.tests.support import make_app, prepare_database
+    prepare_database()
+    with db.tx() as conn:
+        conn.execute(text("UPDATE alembic_version SET version_num = '9999'"))
+    try:
+        from fastapi.testclient import TestClient
+        with TestClient(make_app()) as client:
+            assert client.get("/readyz").json() == {"status": "ok", "database": "ok"}
+            assert client.post("/api/auth/login", json={"email": "admin@company.com",
+                                                        "password": "password123"}).status_code == 200
+    finally:
+        with db.tx() as conn:
+            conn.execute(text("UPDATE alembic_version SET version_num = '0004'"))

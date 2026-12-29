@@ -1,8 +1,11 @@
 """Sign-in, sessions and user management."""
 import re
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse
 
+from backend.app.identity import sso
 from backend.app.identity.deps import create_token, get_current_user, require_roles, sanitize_user
 from backend.app.identity.repo import (
     DEMO_PASSWORD,
@@ -27,6 +30,8 @@ from backend.app.identity.schemas import (
     LoginRequest,
     ResetPasswordRequest,
     SetActiveRequest,
+    SSOExchangeRequest,
+    SSOStartRequest,
 )
 from backend.app.platform.audit import log_action
 from backend.app.platform.config import get_settings
@@ -74,6 +79,12 @@ def login(body: LoginRequest, request: Request):
         raise HTTPException(403, "This account still has the default password, so sign-in is blocked. "
                                  "An administrator must reset its password first.")
 
+    if sso.password_sign_in_refused(user):
+        # The password was right, so saying why reveals nothing a guesser could use.
+        log_action(user["id"], email, "login_blocked_sso_required", ip=ip)
+        raise HTTPException(403, "Your organisation signs in with its company account. "
+                                 "Choose “Sign in with your company account”.")
+
     record_login_attempt(email, ip, succeeded=True)
     if needs_rehash:
         set_password(user["id"], body.password, must_change=bool(user["must_change_password"]), end_sessions=False)
@@ -83,6 +94,52 @@ def login(body: LoginRequest, request: Request):
     record_login(user["id"])
     user = get_user(user["id"])
     log_action(user["id"], user["email"], "login", ip=ip)
+    return {"token": create_token(user), "user": sanitize_user(user)}
+
+
+# ── Single sign-on ──────────────────────────────────────────────────────────
+
+@router.post("/sso/start")
+def sso_start(body: SSOStartRequest, request: Request):
+    """Where to send this person's browser to sign in at their organisation's identity provider."""
+    try:
+        return {"url": sso.start(body.email)}
+    except sso.SSOError as error:
+        if error.status != 404:
+            log_action(None, body.email.strip().lower()[:320], "sso_start_failed", detail=error.reason,
+                       ip=_client_ip(request))
+        raise HTTPException(error.status, error.message) from None
+
+
+@router.get("/sso/callback", include_in_schema=False)
+def sso_callback(request: Request, state: str = "", code: str = "", error: str = ""):
+    """The identity provider sends the browser back here. The web app gets a one-time code
+    in the address fragment, which browsers never send to a server or write to its logs."""
+    app, ip = get_settings().app_base_url, _client_ip(request)
+    try:
+        done = sso.finish(state, code, error)
+    except sso.SSOError as problem:
+        log_action(None, None, "sso_login_failed", detail=problem.reason, ip=ip, org_id=problem.org_id)
+        return RedirectResponse(f"{app}/sso#error={quote(problem.message)}", status_code=303)
+    user = done["user"]
+    if done["created"]:
+        log_action(user["id"], user["email"], "user_created_by_sso", "user", user["id"],
+                   detail=f"role {user['role']}", ip=ip)
+    return RedirectResponse(f"{app}/sso#code={quote(done['code'])}", status_code=303)
+
+
+@router.post("/sso/exchange")
+def sso_exchange(body: SSOExchangeRequest, request: Request):
+    """The web app swaps its one-time code for a session."""
+    ip = _client_ip(request)
+    try:
+        user = sso.exchange(body.code)
+    except sso.SSOError as error:
+        log_action(None, None, "sso_login_failed", detail=error.reason, ip=ip)
+        raise HTTPException(error.status, error.message) from None
+    record_login(user["id"])
+    user = get_user(user["id"])
+    log_action(user["id"], user["email"], "login", detail="single sign-on", ip=ip)
     return {"token": create_token(user), "user": sanitize_user(user)}
 
 

@@ -71,6 +71,10 @@ class Settings:
     log_format: str                 # json | text
     log_level: str
     app_base_url: str
+    public_api_url: str             # where browsers reach this API; single sign-on returns here
+    tenant_isolation: str           # on | off: whether transactions are bound to one organisation in the database
+    database_role: str              # optional Postgres role to act as, when the connecting user bypasses row security
+    sso_allow_insecure_issuer: bool # development only: an identity provider on http://localhost
     slack_webhook_url: str
     smtp_host: str
     smtp_port: int
@@ -127,6 +131,15 @@ def load_settings() -> Settings:
     if embedded_worker not in ("auto", "on", "off"):
         raise ConfigError("EMBEDDED_WORKER must be auto, on or off")
     smtp_user = (os.environ.get("SMTP_USER") or "").strip()
+    tenant_isolation = (os.environ.get("TENANT_ISOLATION") or "on").strip().lower()
+    if tenant_isolation not in ("on", "off"):
+        raise ConfigError("TENANT_ISOLATION must be on or off")
+    database_role = (os.environ.get("DATABASE_ROLE") or "").strip()
+    if database_role and not database_role.replace("_", "").isalnum():
+        raise ConfigError("DATABASE_ROLE must be a plain role name (letters, digits and underscores)")
+    # Render sets RENDER_EXTERNAL_URL for a web service; PUBLIC_API_URL overrides it anywhere else.
+    public_api_url = (os.environ.get("PUBLIC_API_URL") or os.environ.get("RENDER_EXTERNAL_URL")
+                      or "http://localhost:8000").strip().rstrip("/")
 
     return Settings(
         env=env,
@@ -158,6 +171,10 @@ def load_settings() -> Settings:
         log_format=(os.environ.get("LOG_FORMAT") or ("json" if production else "text")).strip().lower(),
         log_level=(os.environ.get("LOG_LEVEL") or "INFO").strip().upper(),
         app_base_url=(os.environ.get("APP_BASE_URL") or (origins[0] if origins else "http://localhost:5173")).rstrip("/"),
+        public_api_url=public_api_url,
+        tenant_isolation=tenant_isolation,
+        database_role=database_role,
+        sso_allow_insecure_issuer=_flag("SSO_ALLOW_INSECURE_ISSUER", default=False) and not production,
         slack_webhook_url=(os.environ.get("SLACK_WEBHOOK_URL") or "").strip(),
         smtp_host=(os.environ.get("SMTP_HOST") or "").strip(),
         smtp_port=_number("SMTP_PORT", 587),

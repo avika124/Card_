@@ -242,7 +242,11 @@ export default function UsersPage() {
                       {user.name}
                       {user.id === me.id && <span className="ml-1.5 font-normal text-ink-3">(you)</span>}
                     </p>
-                    <p className="truncate text-13 text-ink-3">{user.email}</p>
+                    <p className="truncate text-13 text-ink-3">
+                      {user.email}
+                      {user.sign_in === "sso" && " · company sign-in only"}
+                      {user.sign_in === "both" && " · password or company sign-in"}
+                    </p>
                   </Td>
                   <Td className="whitespace-nowrap">{ROLE_LABEL[user.role] ?? user.role}</Td>
                   <Td className="hidden @4xl:table-cell">{user.department || <span className="text-ink-3">—</span>}</Td>

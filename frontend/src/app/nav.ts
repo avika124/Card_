@@ -82,6 +82,7 @@ export const LIBRARY_TABS: PageTab[] = [
 export const SETTINGS_TABS: PageTab[] = [
   { to: "/settings/people", label: "People", roles: ["admin"] },
   { to: "/settings/organisation", label: "Organisation", roles: ["admin"] },
+  { to: "/settings/security", label: "Sign-in and security", roles: ["admin"] },
   { to: "/settings/market-sources", label: "Market sources", roles: ["admin"] },
   { to: "/settings/system", label: "System status", roles: ["admin"] },
   { to: "/settings/audit-log", label: "Audit log", roles: REVIEWERS },

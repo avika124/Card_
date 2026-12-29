@@ -44,6 +44,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(session);
         return session.user;
       },
+      async completeSso(code) {
+        const session = await api.post<Session>("/auth/sso/exchange", { code });
+        queryClient.clear();
+        setSession(session);
+        return session.user;
+      },
       signOut() {
         api.post("/auth/logout").catch(() => {});
         clear();

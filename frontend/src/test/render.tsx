@@ -30,10 +30,12 @@ interface Options {
   at?: string;
   /** The route pattern the element is mounted on, when it reads URL parameters. */
   path?: string;
+  /** Replace parts of the session, to watch what a screen asks of it. */
+  session?: Partial<AuthValue>;
 }
 
 /** Renders a screen the way the app does: signed in, with routing, data fetching and toasts. */
-export function renderApp(ui: ReactElement, { user = reviewer, at = "/", path = "*" }: Options = {}) {
+export function renderApp(ui: ReactElement, { user = reviewer, at = "/", path = "*", session }: Options = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const auth: AuthValue = {
     user,
@@ -41,8 +43,10 @@ export function renderApp(ui: ReactElement, { user = reviewer, at = "/", path = 
     isReviewer: !!user && REVIEWER_ROLES.includes(user.role),
     isAdmin: user?.role === "admin",
     signIn: async () => user!,
+    completeSso: async () => user!,
     signOut: () => {},
     setSession: () => {},
+    ...session,
   };
   return render(
     <QueryClientProvider client={queryClient}>

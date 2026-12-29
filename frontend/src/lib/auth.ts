@@ -11,6 +11,8 @@ export interface AuthValue {
   isReviewer: boolean;
   isAdmin: boolean;
   signIn: (email: string, password: string) => Promise<User>;
+  /** Finish a company sign-in: swap the one-time code from the identity provider's return for a session. */
+  completeSso: (code: string) => Promise<User>;
   signOut: () => void;
   /** Replace the session, for example after a password change issues a new one. */
   setSession: (session: Session) => void;
