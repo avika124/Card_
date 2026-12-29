@@ -25,7 +25,10 @@ const SubmissionsPage = lazy(() => import("@/features/submissions/SubmissionsPag
 const SubmissionDetailPage = lazy(() => import("@/features/submissions/SubmissionDetailPage"));
 const ReportsPage = lazy(() => import("@/features/reports/ReportsPage"));
 const PricingCheckPage = lazy(() => import("@/features/pricing/PricingCheckPage"));
-const MarketPage = lazy(() => import("@/features/pricing/MarketPage"));
+const IndustryPricingPage = lazy(() => import("@/features/market/IndustryPricingPage"));
+const IndustryWordingPage = lazy(() => import("@/features/market/IndustryWordingPage"));
+const WordingDetailPage = lazy(() => import("@/features/market/WordingDetailPage"));
+const SourcesPage = lazy(() => import("@/features/market/SourcesPage"));
 const RegulationsPage = lazy(() => import("@/features/knowledge/RegulationsPage"));
 const CompanyMemoryPage = lazy(() => import("@/features/knowledge/CompanyMemoryPage"));
 const MonitorPage = lazy(() => import("@/features/knowledge/MonitorPage"));
@@ -56,7 +59,9 @@ export default function App() {
                   <Route path="queue" element={<ProtectedRoute roles={REVIEWER_ROLES}><QueuePage /></ProtectedRoute>} />
                   <Route path="reports" element={<ProtectedRoute roles={REVIEWER_ROLES}><ReportsPage /></ProtectedRoute>} />
                   <Route path="pricing/check" element={<ProtectedRoute roles={REVIEWER_ROLES}><PricingCheckPage /></ProtectedRoute>} />
-                  <Route path="pricing/market" element={<ProtectedRoute roles={REVIEWER_ROLES}><MarketPage /></ProtectedRoute>} />
+                  <Route path="market/pricing" element={<IndustryPricingPage />} />
+                  <Route path="market/wording" element={<IndustryWordingPage />} />
+                  <Route path="market/wording/:type" element={<WordingDetailPage />} />
                   <Route path="library" element={<SectionTabs title="Library" tabs={LIBRARY_TABS} />}>
                     <Route index element={<FirstTab tabs={LIBRARY_TABS} />} />
                     <Route path="regulations" element={<RegulationsPage />} />
@@ -67,6 +72,7 @@ export default function App() {
                     <Route index element={<FirstTab tabs={SETTINGS_TABS} />} />
                     <Route path="people" element={<ProtectedRoute roles={ADMIN}><UsersPage /></ProtectedRoute>} />
                     <Route path="organisation" element={<ProtectedRoute roles={ADMIN}><SettingsPage /></ProtectedRoute>} />
+                    <Route path="market-sources" element={<ProtectedRoute roles={ADMIN}><SourcesPage /></ProtectedRoute>} />
                     <Route path="system" element={<ProtectedRoute roles={ADMIN}><SystemPage /></ProtectedRoute>} />
                     <Route path="audit-log" element={<AuditLogPage />} />
                   </Route>
@@ -86,6 +92,7 @@ export default function App() {
                   <Route path="train-regulations" element={<Navigate to="/library/regulations" replace />} />
                   <Route path="reg-monitor" element={<Navigate to="/library/monitor" replace />} />
                   <Route path="revenue" element={<Navigate to="/pricing/check" replace />} />
+                  <Route path="pricing/market" element={<Navigate to="/market/pricing" replace />} />
                   <Route path="analytics" element={<Navigate to="/reports" replace />} />
                   <Route path="audit-log" element={<Navigate to="/settings/audit-log" replace />} />
                   <Route path="*" element={<NotFound />} />

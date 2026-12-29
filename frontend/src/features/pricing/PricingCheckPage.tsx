@@ -100,7 +100,7 @@ function BenchmarkNote({ source }: { source: BenchmarkSource | null }) {
     return (
       <p>
         Market figures were read from {source.cards_read} competitor card pages on {formatDateTime(source.as_of)}.{" "}
-        <Link to="/pricing/market" className={textLink}>
+        <Link to="/market/pricing" className={textLink}>
           See the sources
         </Link>
       </p>
@@ -109,8 +109,8 @@ function BenchmarkNote({ source }: { source: BenchmarkSource | null }) {
   return (
     <p>
       Market figures come from the built-in reference table, because live competitor data was not available.{" "}
-      <Link to="/pricing/market" className={textLink}>
-        Competitor pricing
+      <Link to="/market/pricing" className={textLink}>
+        Industry pricing
       </Link>
     </p>
   );

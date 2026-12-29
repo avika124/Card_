@@ -33,7 +33,9 @@ export const NAVIGATION: NavGroup[] = [
     label: "Market",
     items: [
       { to: "/pricing/check", label: "Pricing check", roles: REVIEWERS },
-      { to: "/pricing/market", label: "Competitor pricing", roles: REVIEWERS },
+      // What issuers publish is useful to the people writing offers too, so everyone sees these two.
+      { to: "/market/pricing", label: "Industry pricing" },
+      { to: "/market/wording", label: "Industry wording" },
     ],
   },
   {
@@ -73,6 +75,7 @@ export const LIBRARY_TABS: PageTab[] = [
 export const SETTINGS_TABS: PageTab[] = [
   { to: "/settings/people", label: "People", roles: ["admin"] },
   { to: "/settings/organisation", label: "Organisation", roles: ["admin"] },
+  { to: "/settings/market-sources", label: "Market sources", roles: ["admin"] },
   { to: "/settings/system", label: "System status", roles: ["admin"] },
   { to: "/settings/audit-log", label: "Audit log", roles: REVIEWERS },
 ];

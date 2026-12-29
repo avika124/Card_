@@ -7,6 +7,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     Column,
+    Date,
     Float,
     ForeignKey,
     Index,
@@ -213,6 +214,117 @@ market_pricing = Table(
     Column("base_rewards_rate", Float),
     Column("evidence", JSON, nullable=False),
     Index("ix_market_pricing_card_key_fetched_at", "card_key", "fetched_at"),
+)
+
+# The cards whose public pages are read every day. Editable, so adding a competitor needs no code change.
+market_sources = Table(
+    "market_sources", metadata,
+    Column("card_key", String(64), primary_key=True),
+    Column("issuer", String(100), nullable=False),
+    Column("card_name", String(200), nullable=False),
+    Column("tier", String(32), nullable=False),
+    Column("marketing_url", Text, nullable=False),
+    Column("terms_url", Text, nullable=False, server_default=""),     # blank: follow the link on the marketing page
+    Column("is_active", Boolean, nullable=False, server_default=text("true")),
+    Column("is_builtin", Boolean, nullable=False, server_default=text("false")),
+    Column("position", Integer, nullable=False, server_default="0"),
+    Column("created_at", UTCDateTime, nullable=False),
+    Column("updated_at", UTCDateTime, nullable=False),
+)
+
+# The text of every page as it was read, stored once per distinct content.
+market_page_copies = Table(
+    "market_page_copies", metadata,
+    Column("content_hash", String(64), primary_key=True),
+    Column("text", Text, nullable=False),
+    Column("first_seen_at", UTCDateTime, nullable=False),
+)
+
+# One row per page per run: what was fetched, when, and which stored copy it matched.
+market_pages = Table(
+    "market_pages", metadata,
+    _id(),
+    Column("run_id", String(64), nullable=False),
+    Column("card_key", String(64), nullable=False),
+    Column("kind", String(16), nullable=False),                       # marketing | terms
+    Column("url", Text, nullable=False),
+    Column("fetched_at", UTCDateTime, nullable=False),
+    Column("status", String(16), nullable=False),                     # ok | failed
+    Column("error", Text, nullable=False, server_default=""),
+    Column("content_hash", String(64)),
+    Index("ix_market_pages_card_key_kind_fetched_at", "card_key", "kind", "fetched_at"),
+)
+
+# Every priced term read from a page. Held values failed a check and are kept out of the statistics.
+market_terms = Table(
+    "market_terms", metadata,
+    _id(),
+    Column("run_id", String(64), nullable=False),
+    Column("card_key", String(64), nullable=False),
+    Column("issuer", String(100), nullable=False),
+    Column("card_name", String(200), nullable=False),
+    Column("tier", String(32), nullable=False),
+    Column("term", String(48), nullable=False),
+    Column("value", Float, nullable=False),
+    Column("evidence", Text, nullable=False, server_default=""),
+    Column("source_kind", String(16), nullable=False),
+    Column("source_url", Text, nullable=False),
+    Column("status", String(8), nullable=False, server_default="ok"),  # ok | held
+    Column("held_reason", Text, nullable=False, server_default=""),
+    Column("fetched_at", UTCDateTime, nullable=False),
+    Index("ix_market_terms_card_key_term_fetched_at", "card_key", "term", "fetched_at"),
+    Index("ix_market_terms_run_id", "run_id"),
+)
+
+# The wording library: one row per card, clause type and phrasing, with when it was first and last seen.
+market_clauses = Table(
+    "market_clauses", metadata,
+    _id(),
+    Column("card_key", String(64), nullable=False),
+    Column("issuer", String(100), nullable=False),
+    Column("card_name", String(200), nullable=False),
+    Column("clause_type", String(48), nullable=False),
+    Column("text", Text, nullable=False),
+    Column("pattern", Text, nullable=False),
+    Column("pattern_hash", String(40), nullable=False),
+    Column("source_kind", String(16), nullable=False),
+    Column("source_url", Text, nullable=False),
+    Column("is_current", Boolean, nullable=False, server_default=text("true")),
+    Column("first_seen_at", UTCDateTime, nullable=False),
+    Column("last_seen_at", UTCDateTime, nullable=False),
+    UniqueConstraint("card_key", "clause_type", "pattern_hash", name="uq_market_clauses_card_type_pattern"),
+    Index("ix_market_clauses_clause_type_is_current", "clause_type", "is_current"),
+)
+
+# The day's statistics for each term and tier, kept so that a history can be drawn.
+market_stats_daily = Table(
+    "market_stats_daily", metadata,
+    Column("observed_on", Date, primary_key=True),
+    Column("tier", String(32), primary_key=True),                     # a tier, or "all"
+    Column("term", String(48), primary_key=True),
+    Column("cards", Integer, nullable=False),
+    Column("median", Float, nullable=False),
+    Column("mean", Float, nullable=False),
+    Column("low", Float, nullable=False),
+    Column("high", Float, nullable=False),
+    Column("updated_at", UTCDateTime, nullable=False),
+)
+
+# A competitor changed a price or rewrote a clause.
+market_changes = Table(
+    "market_changes", metadata,
+    _id(),
+    Column("run_id", String(64), nullable=False),
+    Column("detected_at", UTCDateTime, nullable=False),
+    Column("card_key", String(64), nullable=False),
+    Column("issuer", String(100), nullable=False),
+    Column("card_name", String(200), nullable=False),
+    Column("kind", String(16), nullable=False),                       # price | wording
+    Column("subject", String(48), nullable=False),                    # a term or a clause type
+    Column("old_value", Text, nullable=False),
+    Column("new_value", Text, nullable=False),
+    Column("source_url", Text, nullable=False, server_default=""),
+    Index("ix_market_changes_detected_at", "detected_at"),
 )
 
 jobs = Table(

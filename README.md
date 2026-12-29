@@ -112,7 +112,7 @@ password (`password123`) never opens an account: an administrator has to reset t
 │   │   ├── compliance/           # The analysis, findings, review decisions, reports, analytics
 │   │   ├── regulations/          # Regulation list, knowledge base, regulator change monitor
 │   │   ├── pricing/              # Deterministic pricing analysis (no AI)
-│   │   └── market/               # Competitor pricing read from public pages
+│   │   └── market/               # Industry pricing and wording, read daily from issuers' public pages
 │   ├── worker/main.py            # Background worker: runs queued jobs and the daily schedules
 │   ├── migrations/               # Database schema versions (Alembic)
 │   └── tests/
@@ -137,6 +137,14 @@ background jobs (`jobs.py`). Areas reach the database, the AI model and the job 
   work is never queued twice. The worker service runs them; if no worker is running, the API runs them itself.
 - **Daily schedule.** Competitor pricing and the watched regulator pages are re-read once a day
   (`DAILY_JOBS_UTC_HOUR`, 10:00 UTC by default).
+- **Market data.** Once a day each card on the source list (Settings → Market sources) is read from the
+  issuer's own public pages: the card page, then its rates-and-fees table where one is linked or published
+  as a PDF. An exact copy of every page is stored before anything is extracted. Each figure is checked
+  against plausibility limits; one that fails, or that jumps since the last read, is held out of the
+  statistics until a second read confirms it. Statistics (median, average, range, number of cards) are
+  saved per day and per fee tier. Clauses are grouped by wording with the numbers masked, by fixed rules
+  and without a model. Issuers whose pages are drawn by script give headline figures only; the Data health
+  section of Industry pricing lists every gap and its reason.
 - **AI model.** One client (`platform/llm.py`) makes every model call. It asks for a fixed JSON shape,
   treats a cut-off or refused reply as a failure, never as a result, and logs token use and cost per call.
   The model reads and explains text. Fees, rates, legal limits and pricing verdicts come from fixed rules.

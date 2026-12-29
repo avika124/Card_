@@ -94,16 +94,22 @@ def test_stale_or_failed_observations_fall_back_to_static():
     assert tiers == TIERS and src["mode"] == "static"
 
 
-def test_refresh_stores_observations_and_failures(monkeypatch, database):
-    pages = {"https://x.example/a": (WELLS + PAD, None), "https://x.example/b": ("", "blocked by the site (HTTP 403)"),
-             "https://x.example/c": (PAD, None)}
-    cards = [{"key": "t_a", "issuer": "X", "name": "Card A", "tier": "no_fee", "url": "https://x.example/a"},
-             {"key": "t_b", "issuer": "X", "name": "Card B", "tier": "no_fee", "url": "https://x.example/b"},
-             {"key": "t_c", "issuer": "X", "name": "Card C", "tier": "no_fee", "url": "https://x.example/c"}]
-    monkeypatch.setattr(mm, "COMPETITOR_CARDS", cards)
-    out = mm.refresh_market_data(fetch=lambda u: pages[u], delay=0, cards=cards)
+def test_refresh_stores_observations_and_failures(database, web):
+    from backend.app.market import pipeline
+    from backend.tests.support import page
+    web.set("https://x.example/a", page(WELLS + PAD))
+    web.set("https://x.example/b", status=403)
+    web.set("https://x.example/c", page(PAD))
+    cards = [{"card_key": f"t_{letter}", "issuer": "X", "card_name": f"Card {letter.upper()}", "tier": "no_fee",
+              "marketing_url": f"https://x.example/{letter}", "terms_url": ""} for letter in "abc"]
+    out = pipeline.run(delay=0, cards=cards)
     assert (out["ok"], out["partial"], out["failed"]) == (1, 0, 2)
-    latest = {o["card_key"]: o for o in mm.latest_observations()}
+    from sqlalchemy import select
+
+    from backend.app.platform.db import all_rows, tx
+    from backend.app.platform.schema import market_pricing
+    with tx() as conn:
+        latest = {row["card_key"]: row for row in all_rows(conn.execute(select(market_pricing)))}
     assert latest["t_a"]["purchase_apr_high"] == 28.99 and latest["t_a"]["evidence"]["purchase_apr"]
     assert "403" in latest["t_b"]["error"] and latest["t_c"]["status"] == "failed"
     assert mm.needs_refresh() is False and mm.is_refreshing() is False

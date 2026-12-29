@@ -211,29 +211,6 @@ export interface BenchmarkSource {
   note: string;
 }
 
-export interface MarketCard {
-  card_key: string;
-  issuer: string;
-  card_name: string;
-  tier: Tier;
-  source_url: string;
-  status: "ok" | "partial" | "failed";
-  purchase_apr_low: number | null;
-  purchase_apr_high: number | null;
-  annual_fee: number | null;
-  base_rewards_rate: number | null;
-  error: string;
-  fetched_at: string;
-  evidence: Partial<Record<"purchase_apr" | "annual_fee" | "base_rewards_rate", string>>;
-}
-
-export interface MarketSnapshot {
-  refreshing: boolean;
-  source: BenchmarkSource | null;
-  tiers: Record<Tier, { purchase_apr_typical: [number, number]; cash_back_typical: [number, number]; comparables: string[] }>;
-  cards: MarketCard[];
-}
-
 export type PricingStatus =
   | "EXCEEDS_CAP"
   | "NEAR_CAP"
@@ -281,4 +258,169 @@ export interface Operations {
     finished_at: string | null;
     last_error: string;
   }[];
+}
+
+/** Market intelligence: what issuers publish, read from their public pages. */
+export type TermUnit = "percent" | "usd" | "months" | "days" | "share";
+export type TierFilter = Tier | "all";
+
+export interface MarketStat {
+  term: string;
+  label: string;
+  unit: TermUnit;
+  group: "rates" | "fees" | "rewards";
+  cards: number;
+  median: number;
+  mean: number;
+  low: number;
+  high: number;
+}
+
+export interface MarketTermValue {
+  value: number;
+  /** The wording on the page that the value was read from. */
+  evidence: string;
+  source_url: string;
+  source_kind: "terms" | "marketing";
+  fetched_at: string;
+}
+
+export interface IndustryCard {
+  card_key: string;
+  issuer: string;
+  card_name: string;
+  tier: Tier;
+  terms: Record<string, MarketTermValue>;
+  /** Whether the card's full rates-and-fees table could be read, not only its headline figures. */
+  full_table: boolean;
+}
+
+export interface IndustryPricing {
+  tier: TierFilter;
+  tiers: { key: TierFilter; label: string }[];
+  as_of: string | null;
+  last_attempt: string | null;
+  refreshing: boolean;
+  cards_configured: number;
+  cards_read: number;
+  cards_with_full_table: number;
+  issuers_read: number;
+  history_days: number;
+  stats: MarketStat[];
+  cards: IndustryCard[];
+  note: string;
+}
+
+export interface HistoryPoint {
+  date: string;
+  cards: number;
+  median: number;
+  mean: number;
+  low: number;
+  high: number;
+}
+
+export interface PricingHistory {
+  term: string;
+  label: string;
+  unit: TermUnit;
+  tier: TierFilter;
+  points: HistoryPoint[];
+}
+
+export interface WordingType {
+  key: string;
+  label: string;
+  group: string;
+  source: "terms" | "marketing";
+  issuers: number;
+  issuers_total: number;
+  phrasings: number;
+  top: { template: string; issuer_count: number } | null;
+}
+
+export interface WordingOverview {
+  types: WordingType[];
+  as_of: string | null;
+  issuers_read: number;
+  note: string;
+}
+
+export interface WordingExample {
+  issuer: string;
+  card_name: string;
+  text: string;
+  source_url: string;
+  first_seen_at: string | null;
+  last_seen_at: string | null;
+}
+
+export interface WordingGroup {
+  /** The phrasing with its numbers shown as {N}. */
+  template: string;
+  issuers: string[];
+  issuer_count: number;
+  issuers_total: number;
+  variants: number;
+  examples: WordingExample[];
+}
+
+export interface WordingDetail {
+  key: string;
+  label: string;
+  group: string;
+  source: "terms" | "marketing";
+  issuers_total: number;
+  groups: WordingGroup[];
+  note: string;
+}
+
+export interface WordingMatch extends WordingGroup {
+  /** 0 to 1: how alike the pasted clause and this phrasing are. */
+  score: number;
+  clause_type: string;
+  clause_label: string;
+}
+
+export interface WordingComparison {
+  template: string;
+  matches: WordingMatch[];
+}
+
+export interface MarketChange {
+  id: string;
+  detected_at: string;
+  issuer: string;
+  card_name: string;
+  kind: "price" | "wording";
+  subject: string;
+  subject_label: string;
+  old_value: string;
+  new_value: string;
+  source_url: string;
+}
+
+export interface MarketHealthCard {
+  card_key: string;
+  issuer: string;
+  card_name: string;
+  tier: Tier;
+  marketing_url: string;
+  terms_url: string;
+  is_active: boolean;
+  is_builtin: boolean;
+  last_read_at: string | null;
+  card_page: { status: "ok" | "failed"; error: string } | null;
+  terms_page: { status: "ok" | "failed"; error: string; url: string } | null;
+  values: number;
+  values_from_table: number;
+  clauses: number;
+  held: { term: string; label: string; reason: string }[];
+}
+
+export interface MarketHealth {
+  last_attempt: string | null;
+  refreshing: boolean;
+  cards: MarketHealthCard[];
+  summary: { active: number; read: number; full_table: number; not_read: number; held: number };
 }

@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from backend.app.documents.repo import get_submission
 from backend.app.identity.deps import get_current_user, require_reviewer
 from backend.app.market import monitor as market_monitor
+from backend.app.market import sources as market_sources
 from backend.app.platform.audit import log_action
 from backend.app.pricing.optimizer import TIERS, analyze
 
@@ -56,7 +57,7 @@ def market_refresh(user: dict = Depends(require_reviewer)):
     if not market_monitor.request_refresh():
         return {"started": False, "reason": "a refresh is already running"}
     log_action(user["id"], user["email"], "refresh_market_pricing", "market", "",
-               f"{len(market_monitor.COMPETITOR_CARDS)} competitor pages")
+               f"{len(market_sources.list_sources(active_only=True))} competitor cards")
     return {"started": True}
 
 

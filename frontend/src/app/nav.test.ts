@@ -4,11 +4,11 @@ const labels = (role: Parameters<typeof navigationFor>[0]) => navigationFor(role
 
 describe("navigationFor", () => {
   it("shows a submitter only what they can open", () => {
-    expect(labels("submitter")).toEqual(["Dashboard", "Submit a document", "My submissions", "Library"]);
+    expect(labels("submitter")).toEqual(["Dashboard", "Submit a document", "My submissions", "Industry pricing", "Industry wording", "Library"]);
   });
   it("adds review, market and the audit log for reviewers, but not settings", () => {
     const seen = labels("compliance");
-    expect(seen).toEqual(expect.arrayContaining(["Review queue", "All submissions", "Reports", "Pricing check", "Competitor pricing", "Library", "Audit log"]));
+    expect(seen).toEqual(expect.arrayContaining(["Review queue", "All submissions", "Reports", "Pricing check", "Industry pricing", "Industry wording", "Library", "Audit log"]));
     expect(seen).not.toContain("Settings");
   });
   it("gives administrators settings", () => {
@@ -20,7 +20,7 @@ describe("navigationFor", () => {
 describe("tabsFor", () => {
   const settings = (role: Parameters<typeof navigationFor>[0]) => tabsFor(SETTINGS_TABS, role).map((tab) => tab.label);
   it("gives administrators every settings page and other reviewers only the audit log", () => {
-    expect(settings("admin")).toEqual(["People", "Organisation", "System status", "Audit log"]);
+    expect(settings("admin")).toEqual(["People", "Organisation", "Market sources", "System status", "Audit log"]);
     expect(settings("legal")).toEqual(["Audit log"]);
     expect(settings("submitter")).toEqual([]);
   });
@@ -31,7 +31,7 @@ describe("locate", () => {
     expect(locate("/", "admin")).toEqual({ group: null, label: "Dashboard" });
     expect(locate("/submissions/abc", "compliance")).toEqual({ group: "Review", label: "All submissions" });
     expect(locate("/submissions/abc", "submitter")).toEqual({ group: "Review", label: "My submissions" });
-    expect(locate("/pricing/market", "legal")).toEqual({ group: "Market", label: "Competitor pricing" });
+    expect(locate("/market/wording/late_fee", "submitter")).toEqual({ group: "Market", label: "Industry wording" });
     expect(locate("/library/monitor", "submitter")).toEqual({ group: "Reference", label: "Library" });
     expect(locate("/settings/audit-log", "legal")).toEqual({ group: "Reference", label: "Audit log" });
   });

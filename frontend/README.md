@@ -34,7 +34,7 @@ src/
 │                    Dialog, Tabs, Section, Callout, EmptyState, SegmentedBar…
 ├── components/      Pieces shared by features, such as status and risk shown as coloured words
 ├── features/        One folder per area. Each has an api.ts (its server calls) and its pages
-│   ├── auth/  dashboard/  submissions/  pricing/  knowledge/  reports/  admin/  notifications/
+│   ├── auth/  dashboard/  submissions/  pricing/  market/  knowledge/  reports/  admin/  notifications/
 │   │                (knowledge/ is shown as "Library" at /library, admin/ as "Settings" at /settings)
 ├── lib/             api/client.ts (the only place that calls fetch), api/types.ts (the shapes the
 │                    backend returns), auth, formatting

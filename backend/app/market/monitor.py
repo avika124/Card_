@@ -22,14 +22,13 @@ import copy
 import logging
 import re
 import threading
-import time
-import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Callable, Optional
+from typing import Optional
 
 from bs4 import BeautifulSoup
-from sqlalchemy import func, insert, select
+from sqlalchemy import func, select
 
+from backend.app.market import sources
 from backend.app.platform import jobs
 from backend.app.platform.db import all_rows, tx
 from backend.app.platform.http import FetchError, fetch
@@ -57,39 +56,6 @@ TIER_FEE_BANDS = {
     "premium": (150, 499),
     "super_premium": (500, 10_000),
 }
-
-# Public product pages of the comparable cards, grouped by tier.
-COMPETITOR_CARDS = [
-    {"key": "chase_freedom_unlimited", "issuer": "Chase", "name": "Chase Freedom Unlimited", "tier": "no_fee",
-     "url": "https://creditcards.chase.com/cash-back-credit-cards/freedom/unlimited"},
-    {"key": "citi_double_cash", "issuer": "Citi", "name": "Citi Double Cash", "tier": "no_fee",
-     "url": "https://www.citi.com/credit-cards/citi-double-cash-credit-card"},
-    {"key": "wells_fargo_active_cash", "issuer": "Wells Fargo", "name": "Wells Fargo Active Cash", "tier": "no_fee",
-     "url": "https://creditcards.wellsfargo.com/active-cash-credit-card/"},
-    {"key": "discover_it_cash_back", "issuer": "Discover", "name": "Discover it Cash Back", "tier": "no_fee",
-     "url": "https://www.discover.com/credit-cards/cash-back/it-card.html"},
-    {"key": "capital_one_quicksilver", "issuer": "Capital One", "name": "Capital One Quicksilver", "tier": "no_fee",
-     "url": "https://www.capitalone.com/credit-cards/quicksilver/"},
-    {"key": "chase_sapphire_preferred", "issuer": "Chase", "name": "Chase Sapphire Preferred", "tier": "mid_fee",
-     "url": "https://creditcards.chase.com/rewards-credit-cards/sapphire/preferred"},
-    {"key": "capital_one_venture", "issuer": "Capital One", "name": "Capital One Venture", "tier": "mid_fee",
-     "url": "https://www.capitalone.com/credit-cards/venture/"},
-    {"key": "wells_fargo_autograph_journey", "issuer": "Wells Fargo", "name": "Wells Fargo Autograph Journey", "tier": "mid_fee",
-     "url": "https://creditcards.wellsfargo.com/autograph-journey-visa-credit-card/"},
-    {"key": "capital_one_venture_x", "issuer": "Capital One", "name": "Capital One Venture X", "tier": "premium",
-     "url": "https://www.capitalone.com/credit-cards/venture-x/"},
-    {"key": "amex_gold", "issuer": "American Express", "name": "Amex Gold", "tier": "premium",
-     "url": "https://www.americanexpress.com/us/credit-cards/card/gold-card/"},
-    {"key": "chase_united_quest", "issuer": "Chase", "name": "Chase United Quest", "tier": "premium",
-     "url": "https://creditcards.chase.com/travel-credit-cards/united/united-quest"},
-    {"key": "chase_sapphire_reserve", "issuer": "Chase", "name": "Chase Sapphire Reserve", "tier": "super_premium",
-     "url": "https://creditcards.chase.com/rewards-credit-cards/sapphire/reserve"},
-    {"key": "amex_platinum", "issuer": "American Express", "name": "Amex Platinum", "tier": "super_premium",
-     "url": "https://www.americanexpress.com/us/credit-cards/card/platinum/"},
-    {"key": "chase_united_club", "issuer": "Chase", "name": "Chase United Club", "tier": "super_premium",
-     "url": "https://creditcards.chase.com/travel-credit-cards/united/club-infinite"},
-]
-
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Fetch
@@ -264,66 +230,6 @@ def request_refresh() -> bool:
     return created
 
 
-def refresh_market_data(fetch: Callable = fetch_page, delay: float = POLITE_DELAY,
-                        cards: Optional[list] = None) -> dict:
-    """Fetch every competitor page once and store the observations.
-
-    Safe to call from a background thread; a second call while one is running
-    returns immediately. Returns a summary of the run.
-    """
-    if not _refresh_lock.acquire(blocking=False):
-        return {"started": False, "reason": "a refresh is already running"}
-    run_id = uuid.uuid4().hex
-    rows = []
-    try:
-        cards = cards if cards is not None else COMPETITOR_CARDS
-        last_host = None
-        for card in cards:
-            host = card["url"].split("/")[2]
-            if delay and last_host is not None:
-                # longer pause when hitting the same site twice in a row
-                time.sleep(delay * (2 if host == last_host else 1))
-            last_host = host
-
-            text, error = fetch(card["url"])
-            data = {"purchase_apr_low": None, "purchase_apr_high": None, "annual_fee": None,
-                    "base_rewards_rate": None, "evidence": {}, "problem": None}
-            if not error:
-                data = extract_card_pricing(text, card["tier"])
-            has_apr = data["purchase_apr_low"] is not None
-            has_fee = data["annual_fee"] is not None
-            if error:
-                status = "failed"
-            elif has_apr and has_fee:
-                status = "ok"
-            elif has_apr or has_fee:
-                status = "partial"
-                error = data["problem"] or ("purchase APR not shown in the page text" if not has_apr
-                                             else "annual fee not shown in the page text")
-            else:
-                status = "failed"
-                error = data["problem"] or "page loaded but no pricing terms could be read from it"
-            rows.append(dict(
-                id=uuid.uuid4().hex, run_id=run_id, card_key=card["key"], issuer=card["issuer"],
-                card_name=card["name"], tier=card["tier"], source_url=card["url"], fetched_at=_now(),
-                status=status, error=error or "", purchase_apr_low=data["purchase_apr_low"],
-                purchase_apr_high=data["purchase_apr_high"], annual_fee=data["annual_fee"],
-                base_rewards_rate=data["base_rewards_rate"], evidence=data["evidence"] or {},
-            ))
-            log.info("market fetch %s: %s %s", card["key"], status, error or "")
-
-        if rows:
-            with tx() as conn:
-                conn.execute(insert(market_pricing), rows)
-    finally:
-        _refresh_lock.release()
-
-    counts = {"ok": 0, "partial": 0, "failed": 0}
-    for r in rows:
-        counts[r["status"]] += 1
-    return {"started": True, "run_id": run_id, "cards": len(rows), **counts}
-
-
 def latest_observations() -> list:
     """Most recent attempt per card, in the configured order."""
     latest = (select(market_pricing.c.card_key, func.max(market_pricing.c.fetched_at).label("latest"))
@@ -336,7 +242,7 @@ def latest_observations() -> list:
     for row in rows:
         row["evidence"] = row.get("evidence") or {}
         by_key[row["card_key"]] = row
-    return [by_key[c["key"]] for c in COMPETITOR_CARDS if c["key"] in by_key]
+    return [by_key[c["card_key"]] for c in sources.list_sources(active_only=True) if c["card_key"] in by_key]
 
 
 def last_run_at() -> Optional[str]:
@@ -423,7 +329,7 @@ def build_live_tiers(static_tiers: dict, observations: Optional[list] = None,
         "as_of": newest,
         "last_attempt": max((o["fetched_at"] for o in observations), default=None),
         "cards_read": len(fresh),
-        "cards_configured": len(COMPETITOR_CARDS),
+        "cards_configured": len(sources.list_sources(active_only=True)),
         "per_tier": per_tier,
         "note": (
             "Market benchmarks are read from competitors' public product pages by fixed "

@@ -35,6 +35,9 @@
   --color-brand-700: #174e38;
   --color-brand-800: #113b2a;
 
+  /* The line in a chart: a green that holds its colour as a thin mark (checked against the page surface). */
+  --color-chart-1: #1f7a55;
+
   /* The dark tone: sign-in panel, tooltips and the shade behind dialogs. */
   --color-nav: #14312a;
   --color-nav-raised: #1e4238;
