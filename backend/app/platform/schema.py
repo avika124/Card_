@@ -395,3 +395,35 @@ app_meta = Table(
     Column("value", Text, nullable=False),
     Column("updated_at", UTCDateTime, nullable=False),
 )
+
+
+# ── Offer builder ────────────────────────────────────────────────────────────
+
+# An offer built from the template. `data` is the offer as entered; once it is sent for review the
+# text, the document and the check results are frozen beside it, with the template and rule versions.
+offers = Table(
+    "offers", metadata,
+    _id(), _org(),
+    Column("name", String(200), nullable=False),
+    Column("created_by", String(64), ForeignKey("users.id"), nullable=False, index=True),
+    Column("status", String(32), nullable=False, server_default="draft"),            # draft | submitted
+    Column("data", JSON, nullable=False),
+    Column("template_version", String(32), nullable=False),
+    Column("rules_version", String(32), nullable=False),
+    Column("submission_id", String(64), ForeignKey("submissions.id", ondelete="SET NULL")),
+    Column("submitted_text", Text),
+    Column("submitted_document", JSON),
+    Column("submitted_checks", JSON),
+    Column("created_at", UTCDateTime, nullable=False),
+    Column("updated_at", UTCDateTime, nullable=False),
+)
+
+# An organisation's own approved wording for a block of the template.
+offer_wordings = Table(
+    "offer_wordings", metadata,
+    _id(), _org(),
+    Column("block_key", String(64), nullable=False),
+    Column("text", Text, nullable=False),
+    Column("created_by", String(64), ForeignKey("users.id"), nullable=False),
+    Column("created_at", UTCDateTime, nullable=False),
+)

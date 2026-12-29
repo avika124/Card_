@@ -16,19 +16,54 @@ from backend.app.platform.schema import library_chunks as chunks
 _META = ("source", "regulation", "product", "doc_type", "doc_date", "version", "tags", "section", "url")
 
 
+_SENTENCE_END = re.compile(r"(?<=[.;:?!])\s+")
+
+
+def _pack(parts: list, size: int, joiner: str) -> list:
+    """Join consecutive parts into pieces of at most `size` characters."""
+    out, current = [], ""
+    for part in parts:
+        if current and len(current) + len(joiner) + len(part) > size:
+            out.append(current)
+            current = part
+        else:
+            current = f"{current}{joiner}{part}" if current else part
+    return out + [current] if current else out
+
+
+def _fit(paragraph: str, size: int) -> list:
+    """A paragraph as pieces no longer than `size`: whole if it fits, otherwise split at line
+    breaks, then at sentence ends, and only as a last resort mid-sentence."""
+    if len(paragraph) <= size:
+        return [paragraph]
+    pieces = []
+    for line in _pack([line.strip() for line in paragraph.split("\n") if line.strip()], size, "\n"):
+        if len(line) <= size:
+            pieces.append(line)
+            continue
+        for sentence in _pack(_SENTENCE_END.split(line), size, " "):
+            pieces.extend(sentence[start:start + size] for start in range(0, len(sentence), size))
+    return pieces
+
+
 def chunk_text(text: str, size: int, overlap: int, min_length: int) -> list:
-    """Split text into overlapping chunks, keeping paragraphs together."""
+    """Split text into overlapping chunks, keeping paragraphs together.
+
+    A paragraph longer than `size` is itself split, so no chunk can be much longer than
+    `size` plus the overlap. Text taken from a web page has no blank lines at all, and
+    would otherwise be stored, and sent to the model, as a single passage.
+    """
     text = re.sub(r"\n{3,}", "\n\n", text.strip())
     out, current = [], ""
-    for paragraph in text.split("\n\n"):
-        paragraph = paragraph.strip()
-        if not paragraph:
-            continue
-        if len(current) + len(paragraph) > size and current:
-            out.append(current.strip())
-            current = current[-overlap:] + "\n\n" + paragraph
-        else:
-            current = (current + "\n\n" + paragraph).strip()
+    for block in text.split("\n\n"):
+        for paragraph in _fit(block.strip(), size):
+            if not paragraph:
+                continue
+            if len(current) + len(paragraph) > size and current:
+                out.append(current.strip())
+                current = current[-overlap:] + "\n\n" + paragraph
+            else:
+                current = (current + "\n\n" + paragraph).strip()
     if current.strip():
         out.append(current.strip())
     return [c for c in out if len(c) > min_length]

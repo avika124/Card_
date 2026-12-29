@@ -226,7 +226,7 @@ class FakeWeb:
         resp = requests.models.Response()
         resp.status_code = status
         resp.url = url
-        resp._content = (html or "").encode("utf-8")
+        resp._content = html if isinstance(html, bytes) else (html or "").encode("utf-8")
         resp._content_consumed = True
         if location:
             resp.headers["Location"] = location

@@ -424,3 +424,168 @@ export interface MarketHealth {
   cards: MarketHealthCard[];
   summary: { active: number; read: number; full_table: number; not_read: number; held: number };
 }
+
+// ── Offer builder ────────────────────────────────────────────────────────────
+
+export type CardType = "cash_back" | "points" | "none";
+export type OfferFieldUnit = "percent" | "usd" | "days" | "months" | "rate" | "amount";
+export type CheckStatus = "pass" | "fail" | "confirm";
+export type CheckGroup = "limits" | "disclosures" | "wording" | "confirm";
+
+export interface OfferIntro {
+  enabled: boolean;
+  apr: number | null;
+  months: number | null;
+}
+
+/** An offer as it is entered. A figure that has not been entered is null. */
+export interface OfferData {
+  product: { name: string; issuer: string; card_type: CardType; tier: Tier; prescreened: boolean };
+  pricing: Record<string, number | null>;
+  features: {
+    intro_purchase: OfferIntro;
+    intro_bt: OfferIntro;
+    rewards: { rate: number | null; bonus_amount: number | null; bonus_spend: number | null; bonus_days: number | null };
+  };
+  /** block key -> the chosen wording. */
+  wording: Record<string, string>;
+  copy: { headline: string; opening: string; ai_drafted: boolean };
+}
+
+export interface OfferCheck {
+  key: string;
+  group: CheckGroup;
+  label: string;
+  status: CheckStatus;
+  detail: string;
+  citation: string;
+  /** The form fields this check is about. */
+  fields: string[];
+}
+
+export interface OfferBlock {
+  key: string;
+  title: string;
+  /** Row heading, for a block in the rates and fees table. */
+  label: string;
+  parent: string;
+  group: string;
+  requirement: "required" | "conditional" | "recommended" | "optional";
+  citation: string;
+  text: string;
+  source: "template" | "house" | "own" | "ai";
+  incomplete: boolean;
+}
+
+export interface OfferDocument {
+  name: string;
+  issuer: string;
+  sections: { key: "letter" | "table" | "below" | "rewards" | "notices"; title: string; blocks: OfferBlock[] }[];
+}
+
+export interface WordingUsage {
+  issuers?: number;
+  of?: number;
+}
+
+export interface OfferChoice {
+  block: string;
+  title: string;
+  chosen: string;
+  citation: string;
+  options: { key: string; label: string; text: string; incomplete: boolean; source: "template" | "house"; usage: WordingUsage }[];
+}
+
+export interface IndustryFigure {
+  median: number;
+  low: number;
+  high: number;
+  cards: number;
+  /** "tier": from cards in the offer's tier. "all": too few in the tier, so from every card. */
+  scope: "tier" | "all";
+}
+
+export interface Offer {
+  id: string;
+  name: string;
+  status: "draft" | "submitted";
+  data: OfferData;
+  template_version: string;
+  rules_version: string;
+  created_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+  submission_id: string | null;
+  submission_status: SubmissionStatus | null;
+  approval: { by: string; at: string | null } | null;
+  editable: boolean;
+  can_reopen: boolean;
+}
+
+export interface OfferView {
+  offer: Offer;
+  document: OfferDocument;
+  checks: OfferCheck[];
+  summary: { pass: number; fail: number; confirm: number; total: number; ready: boolean };
+  choices: OfferChoice[];
+  industry: { fields: Record<string, IndustryFigure>; as_of: string | null };
+}
+
+export interface OfferSummary {
+  id: string;
+  name: string;
+  status: "draft" | "submitted";
+  tier: Tier;
+  created_by_name: string | null;
+  updated_at: string;
+  submission_id: string | null;
+  submission_status: SubmissionStatus | null;
+}
+
+export interface OfferField {
+  key: string;
+  label: string;
+  unit: OfferFieldUnit;
+  min: number;
+  max: number;
+  /** The legal limit in words, or "". */
+  limit: string;
+  citation: string;
+}
+
+export interface OfferOptions {
+  tiers: { key: Tier; label: string }[];
+  card_types: { key: CardType; label: string }[];
+  fields: OfferField[];
+  check_groups: { key: CheckGroup; label: string }[];
+  template_version: string;
+  rules_version: string;
+  ai_available: boolean;
+  note: string;
+}
+
+export interface TemplateBlock {
+  key: string;
+  title: string;
+  requirement: OfferBlock["requirement"];
+  citation: string;
+  why: string;
+  /** When a conditional block applies, in words. */
+  when: string;
+  /** Whether an organisation may add its own wording. */
+  house: boolean;
+  /** The figures any wording of this block must contain. */
+  needs: string[];
+  free_text: boolean;
+  chosen_by_pricing: boolean;
+  variants: { key: string; label: string; text: string; usage: WordingUsage }[];
+  house_wordings: { id: string; text: string; created_by_name: string | null; created_at: string; problem: string }[];
+}
+
+export interface OfferTemplate {
+  version: string;
+  rules_version: string;
+  sections: { key: string; title: string; blocks: TemplateBlock[] }[];
+  note: string;
+  wording_as_of: string | null;
+}

@@ -22,6 +22,9 @@ pypdf>=4.0
 requests>=2.31
 beautifulsoup4>=4.12
 
+# PDF export of built offers (Word export uses python-docx above)
+reportlab>=4.0
+
 # Text search over the knowledge base and company memory
 scikit-learn>=1.3
 numpy>=1.24

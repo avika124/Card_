@@ -29,6 +29,9 @@ const IndustryPricingPage = lazy(() => import("@/features/market/IndustryPricing
 const IndustryWordingPage = lazy(() => import("@/features/market/IndustryWordingPage"));
 const WordingDetailPage = lazy(() => import("@/features/market/WordingDetailPage"));
 const SourcesPage = lazy(() => import("@/features/market/SourcesPage"));
+const OffersPage = lazy(() => import("@/features/offers/OffersPage"));
+const OfferBuilderPage = lazy(() => import("@/features/offers/OfferBuilderPage"));
+const TemplatePage = lazy(() => import("@/features/offers/TemplatePage"));
 const RegulationsPage = lazy(() => import("@/features/knowledge/RegulationsPage"));
 const CompanyMemoryPage = lazy(() => import("@/features/knowledge/CompanyMemoryPage"));
 const MonitorPage = lazy(() => import("@/features/knowledge/MonitorPage"));
@@ -59,6 +62,9 @@ export default function App() {
                   <Route path="queue" element={<ProtectedRoute roles={REVIEWER_ROLES}><QueuePage /></ProtectedRoute>} />
                   <Route path="reports" element={<ProtectedRoute roles={REVIEWER_ROLES}><ReportsPage /></ProtectedRoute>} />
                   <Route path="pricing/check" element={<ProtectedRoute roles={REVIEWER_ROLES}><PricingCheckPage /></ProtectedRoute>} />
+                  <Route path="offers" element={<OffersPage />} />
+                  <Route path="offers/template" element={<TemplatePage />} />
+                  <Route path="offers/:id" element={<OfferBuilderPage />} />
                   <Route path="market/pricing" element={<IndustryPricingPage />} />
                   <Route path="market/wording" element={<IndustryWordingPage />} />
                   <Route path="market/wording/:type" element={<WordingDetailPage />} />

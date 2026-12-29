@@ -27,19 +27,26 @@ HEADERS = {"User-Agent": "Mozilla/5.0 ComplianceMonitorBot/3.0"}
 
 # ── Default regulatory sources to watch ───────────────────────────────────────
 
+# How much of a page is compared. A subpart of a regulation is a few hundred thousand characters.
+MAX_WATCHED_CHARS = 400_000
+
+# Regulations are watched in the eCFR, where the text itself changes when a rule is amended.
+_ECFR = "https://www.ecfr.gov/api/renderer/v1/content/enhanced/current"
+
 DEFAULT_WATCHES = [
-    ("udaap",       "https://www.consumerfinance.gov/compliance/supervisory-guidance/unfair-deceptive-abusive-acts-or-practices-udaaps/", "CFPB UDAAP Guidance"),
-    ("tila",        "https://www.consumerfinance.gov/rules-policy/regulations/1026/", "CFPB Regulation Z"),
-    ("ecoa",        "https://www.consumerfinance.gov/rules-policy/regulations/1002/", "CFPB Regulation B"),
-    ("fcra",        "https://www.consumerfinance.gov/rules-policy/regulations/1022/", "CFPB Regulation V"),
-    ("collections", "https://www.consumerfinance.gov/rules-policy/regulations/1006/", "CFPB Regulation F"),
-    ("scra",        "https://www.consumerfinance.gov/consumer-tools/military-financial-relief/", "CFPB SCRA Guide"),
-    ("sr117",       "https://www.federalreserve.gov/supervisionreg/srletters/sr1107.htm", "Fed SR 11-7"),
+    ("udaap",       "https://www.consumerfinance.gov/compliance/supervision-examinations/unfair-deceptive-or-abusive-acts-or-practices-udaaps-examination-procedures/", "CFPB UDAAP Examination Procedures"),
+    ("tila",        f"{_ECFR}/title-12?part=1026&subpart=G", "Regulation Z: credit card rules"),
+    ("tila",        f"{_ECFR}/title-12?part=1026&subpart=B", "Regulation Z: open-end credit"),
+    ("ecoa",        f"{_ECFR}/title-12?part=1002&subpart=A", "Regulation B"),
+    ("fcra",        f"{_ECFR}/title-12?part=1022", "Regulation V"),
+    ("collections", f"{_ECFR}/title-12?part=1006", "Regulation F"),
+    ("scra",        "https://www.consumerfinance.gov/consumer-tools/educator-tools/servicemembers/the-servicemembers-civil-relief-act-scra/", "CFPB SCRA Guide"),
+    ("sr117",       "https://www.federalreserve.gov/supervisionreg/srletters/sr2602.htm", "Fed SR 26-2 (model risk)"),
     ("bsa",         "https://bsaaml.ffiec.gov/manual/Introduction/01", "FFIEC BSA/AML Manual"),
     ("pci",         "https://www.pcisecuritystandards.org/standards/pci-dss/", "PCI DSS Standards"),
     ("general",     "https://www.consumerfinance.gov/rules-policy/final-rules/", "CFPB Final Rules"),
     ("general",     "https://www.fdic.gov/news/financial-institution-letters/", "FDIC FIL Letters"),
-    ("general",     "https://www.occ.gov/news-issuances/bulletins/", "OCC Bulletins"),
+    ("general",     "https://www.occ.gov/news-events/newsroom/index.html", "OCC News and Bulletins"),
 ]
 
 
@@ -61,7 +68,7 @@ def _fetch_text(url: str, retries: int = 2):
         for tag in soup.find_all(["script", "style", "nav", "footer", "aside", "header"]):
             tag.decompose()
         main = soup.find("main") or soup.find("article") or soup.body or soup
-        text = main.get_text(separator="\n", strip=True)[:50000]
+        text = main.get_text(separator="\n", strip=True)[:MAX_WATCHED_CHARS]
     except Exception as e:
         return "", f"parse failed: {e}"
 
@@ -97,7 +104,7 @@ def _normalize(text: str) -> str:
 # computed by an older scheme, so it cannot be compared to a new one — the
 # caller re-baselines instead of alerting, so a scheme change never fires a
 # spurious "regulatory change" alert across every watched source at once.
-_HASH_SCHEME = "v2"
+_HASH_SCHEME = "v3"
 
 
 def _hash(text: str) -> str:
@@ -128,11 +135,52 @@ def _record_check(watch_id: str, content_hash: str) -> None:
             last_content_hash=content_hash, last_checked=now()))
 
 
+# Standard pages that stopped being worth watching, and what replaced each: three no longer exist,
+# the CFPB's regulation pages show an introduction instead of the rule, and SR 11-7 was replaced by SR 26-2.
+_CFPB_REGS = "https://www.consumerfinance.gov/rules-policy/regulations"
+RETIRED_WATCHES = {
+    "https://www.consumerfinance.gov/compliance/supervisory-guidance/unfair-deceptive-abusive-acts-or-practices-udaaps/": "CFPB UDAAP Examination Procedures",
+    f"{_CFPB_REGS}/1026/": "Regulation Z: credit card rules",
+    f"{_CFPB_REGS}/1002/": "Regulation B",
+    f"{_CFPB_REGS}/1022/": "Regulation V",
+    f"{_CFPB_REGS}/1006/": "Regulation F",
+    "https://www.consumerfinance.gov/consumer-tools/military-financial-relief/": "CFPB SCRA Guide",
+    "https://www.federalreserve.gov/supervisionreg/srletters/sr1107.htm": "Fed SR 26-2 (model risk)",
+    "https://www.occ.gov/news-issuances/bulletins/": "OCC News and Bulletins",
+}
+
+
+def replace_retired_watches(org_id: str) -> int:
+    """Move an organisation's standard watches off retired pages. Pages it added itself are left alone."""
+    current = {name: (regulation, url) for regulation, url, name in DEFAULT_WATCHES}
+    watches = get_watches(org_id)
+    watched = {watch["source_url"] for watch in watches}
+    moved = 0
+    for watch in watches:
+        name = RETIRED_WATCHES.get(watch["source_url"])
+        if not name:
+            continue
+        regulation, url = current[name]
+        with tx() as conn:
+            if url in watched:           # already watching the replacement
+                conn.execute(update(reg_watches).where(reg_watches.c.id == watch["id"]).values(is_active=False))
+            else:                        # a new page: the next check records a baseline, without an alert
+                conn.execute(update(reg_watches).where(reg_watches.c.id == watch["id"]).values(
+                    source_url=url, source_name=name, regulation=regulation, last_content_hash=""))
+                watched.add(url)
+        moved += 1
+    if moved:
+        log_action(SYSTEM_USER, "monitor@system", "regulatory_watches_updated", "reg_watch", "",
+                   f"{moved} standard page(s) moved to their current address", org_id=org_id)
+    return moved
+
+
 def seed_default_watches(org_id: str) -> None:
     """Add the standard regulator pages this organisation does not watch yet."""
     with tx() as conn:
         admin_id = conn.execute(select(users.c.id).where(
             users.c.org_id == org_id, users.c.role == "admin").limit(1)).scalar()
+    replace_retired_watches(org_id)
     watched = {watch["source_url"] for watch in get_watches(org_id)}
     for regulation, url, name in DEFAULT_WATCHES:
         if url not in watched:
@@ -177,10 +225,11 @@ def run_once(org_id: Optional[str] = None) -> dict:
     """Check every watched page of one organisation, or of all of them."""
     results = {"checked": 0, "changed": 0, "errors": 0}
     for org in ([org_id] if org_id else [org["id"] for org in list_orgs()]):
-        watches = get_watches(org)
-        if not watches:
+        if not get_watches(org):
             seed_default_watches(org)
-            watches = get_watches(org)
+        elif replace_retired_watches(org):
+            log.info("moved standard regulatory watches to their current pages", extra={"org_id": org})
+        watches = get_watches(org)
         for watch in watches:
             try:
                 status = check_watch(watch)

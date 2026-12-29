@@ -4,6 +4,8 @@ from backend.tests.support import ADMIN, COMPLIANCE, SUBMITTER, page
 
 REG_Z = ("Regulation Z requires that advertisements stating a periodic rate disclose the annual percentage "
          "rate. A trigger term such as the amount of any finance charge requires additional disclosures. ") * 6
+CARD_RULES = "Reg Z: credit card rules (Subpart G)"
+CARD_RULES_URL = "https://www.ecfr.gov/api/renderer/v1/content/enhanced/current/title-12?part=1026&subpart=G"
 UDAAP = ("An act or practice is deceptive when it misleads or is likely to mislead the consumer and the "
          "representation is material. Unfair acts cause substantial injury that consumers cannot avoid. ") * 6
 
@@ -16,9 +18,12 @@ def test_regulation_list_and_presets_are_public_reference_data(client):
     assert regs["tila"] == {"label": "TILA / Reg Z / CARD Act", "description": "Truth in Lending Act"}
 
     presets = client.get("/api/kb/presets").json()["presets"]
-    assert len(presets) == 7
-    assert presets[1] == {"name": "Reg Z (TILA)", "regulation": "tila",
-                          "url": "https://www.consumerfinance.gov/rules-policy/regulations/1026/"}
+    assert len(presets) == 11
+    by_name = {preset["name"]: preset for preset in presets}
+    # A source is the text of the rule itself: the regulation in the eCFR, the statute in the U.S. Code.
+    assert by_name[CARD_RULES] == {"name": CARD_RULES, "regulation": "tila", "url": CARD_RULES_URL}
+    assert {preset["regulation"] for preset in presets} == {"udaap", "tila", "ecoa", "fcra", "collections", "scra", "sr117"}
+    assert all(preset["url"].startswith("https://") for preset in presets)
 
 
 def test_text_can_be_added_searched_listed_and_removed(client, auth):
@@ -69,15 +74,15 @@ def test_retrieved_regulation_text_is_given_to_the_ai(client, auth, llm, submit)
 
 def test_preset_and_url_loading_read_the_page_text(client, auth, web):
     headers = auth(COMPLIANCE)
-    web.set("https://www.consumerfinance.gov/rules-policy/regulations/1026/", page(REG_Z))
-    web.set("https://www.federalreserve.gov/supervisionreg/srletters/sr1107.htm", page("too short"))
+    web.set(CARD_RULES_URL, page(REG_Z))
+    web.set("https://www.federalreserve.gov/supervisionreg/srletters/sr2602.htm", page("too short"))
     web.set("https://www.occ.gov/news-issuances/bulletins/", page(UDAAP))
 
-    loaded = client.post("/api/kb/load-preset", json={"name": "Reg Z (TILA)"}, headers=headers)
+    loaded = client.post("/api/kb/load-preset", json={"name": CARD_RULES}, headers=headers)
     assert loaded.status_code == 200 and loaded.json()["chunks_added"] >= 1
     assert client.post("/api/kb/load-preset", json={"name": "No such preset"}, headers=headers).status_code == 404
-    assert client.post("/api/kb/load-preset", json={"name": "Fed SR 11-7"}, headers=headers).status_code == 422
-    assert client.post("/api/kb/load-preset", json={"name": "Reg Z (TILA)"}, headers=auth(SUBMITTER)).status_code == 403
+    assert client.post("/api/kb/load-preset", json={"name": "Fed SR 26-2: model risk management"}, headers=headers).status_code == 422
+    assert client.post("/api/kb/load-preset", json={"name": CARD_RULES}, headers=auth(SUBMITTER)).status_code == 403
 
     from_url = client.post("/api/kb/ingest-url", headers=headers, json={
         "url": "https://www.occ.gov/news-issuances/bulletins/", "source": "OCC bulletins", "regulation": "udaap"})
@@ -87,7 +92,7 @@ def test_preset_and_url_loading_read_the_page_text(client, auth, web):
 
     found = client.get("/api/kb/retrieve?q=deceptive practice misleads consumer", headers=headers).json()["results"]
     assert found[0]["source"] == "OCC bulletins" and "menu" not in found[0]["text"] and "footer" not in found[0]["text"]
-    assert client.get("/api/kb/sources", headers=headers).json()["sources"] == ["OCC bulletins", "Reg Z (TILA)"]
+    assert client.get("/api/kb/sources", headers=headers).json()["sources"] == ["OCC bulletins", CARD_RULES]
 
 
 # ── Company memory ──────────────────────────────────────────────────────────
@@ -154,17 +159,105 @@ def test_default_sources_can_be_seeded_and_custom_ones_added(client, auth):
     assert client.post("/api/reg-monitor/seed-defaults", headers=auth(SUBMITTER)).status_code == 403
 
     seeded = client.post("/api/reg-monitor/seed-defaults", headers=headers).json()["watches"]
-    assert len(seeded) == 12
+    assert len(seeded) == 13
     again = client.post("/api/reg-monitor/seed-defaults", headers=headers).json()["watches"]
-    assert len(again) == 12                                             # seeding twice adds nothing
-    reg_z = next(w for w in seeded if w["source_name"] == "CFPB Regulation Z")
+    assert len(again) == 13                                             # seeding twice adds nothing
+    reg_z = next(w for w in seeded if w["source_name"] == "Regulation Z: credit card rules")
     assert reg_z["regulation"] == "tila" and reg_z["is_active"] and not reg_z["last_checked"]
-    assert reg_z["source_url"] == "https://www.consumerfinance.gov/rules-policy/regulations/1026/"
+    assert reg_z["source_url"] == CARD_RULES_URL
 
     added = client.post("/api/reg-monitor/watches", headers=headers, json={
         "url": "https://www.consumerfinance.gov/rules-policy/", "name": "CFPB rules", "regulation": "udaap"})
     assert added.status_code == 200 and added.json()["id"]
-    assert len(client.get("/api/reg-monitor/watches", headers=headers).json()["watches"]) == 13
+    assert len(client.get("/api/reg-monitor/watches", headers=headers).json()["watches"]) == 14
+
+
+def test_a_long_page_is_stored_as_many_short_passages_and_reloading_replaces_them(client, auth, web, llm, submit):
+    """A web page has no blank lines. It must still be split: stored whole, a regulation of 150,000
+    characters would be one passage, and that passage would be sent to the model with every analysis."""
+    headers = auth(COMPLIANCE)
+    rule = "(a) A card issuer must not impose a penalty fee greater than the safe harbor amount in this section."
+    long_sentence = "the issuer must consider the consumer's ability to make the required minimum payments " * 30
+    web.set(CARD_RULES_URL, page("<br>".join([rule] * 400) + "<p>" + long_sentence + "</p>"))
+    first = client.post("/api/kb/load-preset", json={"name": CARD_RULES}, headers=headers).json()["chunks_added"]
+    assert first > 40
+    found = client.get("/api/kb/retrieve?q=penalty fee safe harbor amount&top_k=50", headers=headers).json()["results"]
+    assert found and max(len(result["text"]) for result in found) <= 800 + 150 + 2
+
+    from backend.app.regulations import kb
+    org = client.get("/api/auth/me", headers=headers).json()["org_id"]
+    block = kb.build_context_block(org, "penalty fee safe harbor", ["tila"])
+    assert 0 < len(block) < 10_000
+
+    # Loading it again after the regulator changes it leaves nothing of the old text behind.
+    web.set(CARD_RULES_URL, page("<br>".join(["(a) A late fee must be reasonable and proportional to the violation."] * 60)))
+    again = client.post("/api/kb/load-preset", json={"name": CARD_RULES}, headers=headers).json()["chunks_added"]
+    assert 1 <= again < first
+    assert client.get("/api/kb/stats", headers=headers).json()["total_chunks"] == again
+    assert client.get("/api/kb/retrieve?q=safe harbor amount", headers=headers).json()["results"] == []
+    # A source that cannot be read leaves the stored copy alone.
+    web.set(CARD_RULES_URL, status=404)
+    assert client.post("/api/kb/load-preset", json={"name": CARD_RULES}, headers=headers).status_code >= 400
+    assert client.get("/api/kb/stats", headers=headers).json()["total_chunks"] == again
+
+
+def test_splitting_keeps_short_paragraphs_whole_and_breaks_long_ones_at_sentences():
+    from backend.app.platform import library
+    short = "First paragraph of a policy.\n\nSecond paragraph of a policy."
+    assert library.chunk_text(short, 800, 150, 10) == [short]
+    sentences = " ".join(f"Sentence number {n} of the regulation ends here." for n in range(100))
+    pieces = library.chunk_text(sentences, 300, 50, 10)
+    assert len(pieces) > 10 and all(len(piece) <= 300 + 50 + 2 for piece in pieces)
+    assert all(piece.rstrip().endswith("here.") for piece in pieces)
+    unbroken = library.chunk_text("x" * 2000, 300, 50, 10)
+    assert all(len(piece) <= 300 + 50 + 2 for piece in unbroken) and sum(piece.count("x") for piece in unbroken) >= 2000
+
+
+def test_a_pdf_can_be_a_source(client, auth, web):
+    import io
+
+    from reportlab.pdfgen import canvas
+    out = io.BytesIO()
+    sheet = canvas.Canvas(out)
+    for index, line in enumerate([UDAAP[i:i + 90] for i in range(0, 540, 90)]):
+        sheet.drawString(40, 780 - 16 * index, line)
+    sheet.save()
+    manual = "https://files.consumerfinance.gov/f/documents/cfpb_unfair-deceptive-abusive-acts-practices-udaaps_procedures_2023-09.pdf"
+    web.set(manual, out.getvalue())
+    loaded = client.post("/api/kb/load-preset", json={"name": "CFPB UDAAP examination manual"}, headers=auth(COMPLIANCE))
+    assert loaded.status_code == 200 and loaded.json()["chunks_added"] >= 1, loaded.text
+    found = client.get("/api/kb/retrieve?q=deceptive practice misleads consumer", headers=auth(COMPLIANCE)).json()["results"]
+    assert "likely to mislead the consumer" in found[0]["text"]
+    web.set(manual, b"%PDF-1.7 not really a pdf")
+    assert client.post("/api/kb/load-preset", json={"name": "CFPB UDAAP examination manual"},
+                       headers=auth(COMPLIANCE)).status_code == 422
+
+
+def test_standard_watches_on_retired_pages_move_to_the_current_page(client, auth, web):
+    """Pages that no longer exist, or that show an introduction instead of the rule, are replaced
+    without an alert. A page the organisation added itself is never touched."""
+    headers = auth(COMPLIANCE)
+    old_reg_z = "https://www.consumerfinance.gov/rules-policy/regulations/1026/"
+    old_sr = "https://www.federalreserve.gov/supervisionreg/srletters/sr1107.htm"
+    own = "https://www.consumerfinance.gov/rules-policy/"
+    for url, name, regulation in ((old_reg_z, "CFPB Regulation Z", "tila"), (old_sr, "Fed SR 11-7", "sr117"),
+                                  (own, "CFPB rules", "udaap")):
+        assert client.post("/api/reg-monitor/watches", headers=headers,
+                           json={"url": url, "name": name, "regulation": regulation}).status_code == 200
+    rule = "A card issuer must not impose a penalty fee greater than the safe harbor amount. " * 8
+    for url in (CARD_RULES_URL, "https://www.federalreserve.gov/supervisionreg/srletters/sr2602.htm", own):
+        web.set(url, page(rule))
+
+    assert client.post("/api/reg-monitor/run-check", headers=headers).json() == {"checked": 3, "changed": 0, "errors": 0}
+    watches = {w["source_name"]: w["source_url"] for w in client.get("/api/reg-monitor/watches", headers=headers).json()["watches"]}
+    assert watches == {"Regulation Z: credit card rules": CARD_RULES_URL, "CFPB rules": own,
+                       "Fed SR 26-2 (model risk)": "https://www.federalreserve.gov/supervisionreg/srletters/sr2602.htm"}
+    assert old_reg_z not in web.requested and old_sr not in web.requested
+    notes = client.get("/api/notifications", headers=headers).json()["notifications"]
+    assert not [n for n in notes if n["type"] in ("reg_change", "reg_monitor_error")]
+    # The replacement is then watched like any other page.
+    web.set(CARD_RULES_URL, page(rule.replace("safe harbor amount", "new lower limit")))
+    assert client.post("/api/reg-monitor/run-check", headers=headers).json()["changed"] == 1
 
 
 def test_first_check_sets_a_baseline_then_only_real_changes_alert(client, auth, web):
@@ -174,20 +267,20 @@ def test_first_check_sets_a_baseline_then_only_real_changes_alert(client, auth, 
     watches = _register_all(web, client, headers, rule + "Last updated January 5, 2026")
 
     first = client.post("/api/reg-monitor/run-check", headers=headers).json()
-    assert first == {"checked": 12, "changed": 0, "errors": 0}
+    assert first == {"checked": 13, "changed": 0, "errors": 0}
     checked = client.get("/api/reg-monitor/watches", headers=headers).json()["watches"]
     assert all(w["last_checked"] for w in checked)
 
     _register_all(web, client, headers, rule + "Last updated March 9, 2026")       # cosmetic only
     assert client.post("/api/reg-monitor/run-check", headers=headers).json() == {
-        "checked": 12, "changed": 0, "errors": 0}
+        "checked": 13, "changed": 0, "errors": 0}
 
     changed_url = watches[0]["source_url"]
     web.set(changed_url, page(rule.replace("safe harbor amount", "new lower limit")))
     web.set(watches[1]["source_url"], error=__import__("requests").exceptions.ConnectionError("down"))
     web.set(watches[2]["source_url"], page("blocked"))
     result = client.post("/api/reg-monitor/run-check", headers=headers).json()
-    assert result == {"checked": 10, "changed": 1, "errors": 2}
+    assert result == {"checked": 11, "changed": 1, "errors": 2}
 
     notes = client.get("/api/notifications", headers=headers).json()["notifications"]
     change = [n for n in notes if n["type"] == "reg_change"]
@@ -200,8 +293,8 @@ def test_first_check_sets_a_baseline_then_only_real_changes_alert(client, auth, 
 
 def test_running_a_check_with_no_sources_seeds_the_defaults(client, auth, web):
     result = client.post("/api/reg-monitor/run-check", headers=auth(COMPLIANCE)).json()
-    assert result == {"checked": 0, "changed": 0, "errors": 12}       # nothing registered: all unreachable
-    assert len(client.get("/api/reg-monitor/watches", headers=auth(COMPLIANCE)).json()["watches"]) == 12
+    assert result == {"checked": 0, "changed": 0, "errors": 13}       # nothing registered: all unreachable
+    assert len(client.get("/api/reg-monitor/watches", headers=auth(COMPLIANCE)).json()["watches"]) == 13
 
 
 # ── Pricing analysis ────────────────────────────────────────────────────────

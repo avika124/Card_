@@ -10,6 +10,9 @@ from backend.app.platform import library
 LIBRARY = "regulations"
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 150
+# The most of one passage that is sent to the model. Passages are stored at about CHUNK_SIZE; this
+# bounds any stored before long paragraphs were split, which could be a whole web page.
+MAX_PASSAGE_CHARS = 2_000
 COLLECTIONS = ("regulations", "policies", "agreements")
 _BY_DOC_TYPE = {"regulation": "regulations", "policy": "policies", "agreement": "agreements"}
 
@@ -56,7 +59,7 @@ def build_context_block(org_id: str, query: str, reg_ids: list, top_k: int = 4) 
              "Use the following authoritative regulatory text when analyzing the document:\n"]
     for chunk in found[:top_k * 2]:
         lines.append(f"[{chunk['regulation'].upper()} | {chunk['source']}]")
-        lines.append(chunk["text"])
+        lines.append(chunk["text"][:MAX_PASSAGE_CHARS])
         lines.append("")
     lines.append("--- END REGULATORY CONTEXT ---\n")
     return "\n".join(lines)
@@ -71,6 +74,12 @@ def stats(org_id: str) -> dict:
 
 def list_sources(org_id: str) -> list:
     return sorted({doc["source"] or "unknown" for doc in library.load(org_id, LIBRARY)})
+
+
+def replace_source(org_id: str, text: str, source: str, regulation: str, url: str) -> int:
+    """Store an official source afresh, so passages from an earlier version of it do not linger."""
+    library.delete_source(org_id, LIBRARY, source)
+    return ingest_text(org_id, text, source=source, regulation=regulation, doc_type="regulation", url=url)
 
 
 def delete_source(org_id: str, source: str) -> int:

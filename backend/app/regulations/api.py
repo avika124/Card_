@@ -4,7 +4,7 @@ from typing import Optional
 from bs4 import BeautifulSoup
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
-from backend.app.documents.extraction import REFERENCE_TYPES, check_text_length, read_upload
+from backend.app.documents.extraction import REFERENCE_TYPES, check_text_length, extract_text, read_upload
 from backend.app.identity.deps import get_current_user, require_reviewer
 from backend.app.platform.audit import log_action
 from backend.app.platform.config import get_settings
@@ -23,10 +23,16 @@ def _page_text(url: str) -> str:
         if error.kind == "refused":
             raise HTTPException(400, f"That web address cannot be loaded ({error.message}).")
         raise HTTPException(502, f"Could not load that page: {error.message}.")
-    soup = BeautifulSoup(fetched.text(), "html.parser")
-    for tag in soup.find_all(["script", "style", "nav", "footer"]):
-        tag.decompose()
-    text = (soup.find("main") or soup.body or soup).get_text(separator="\n", strip=True)
+    if fetched.body[:5] == b"%PDF-":
+        try:
+            text = extract_text(fetched.body, ".pdf").strip()
+        except Exception:
+            raise HTTPException(422, "That PDF could not be read.") from None
+    else:
+        soup = BeautifulSoup(fetched.text(), "html.parser")
+        for tag in soup.find_all(["script", "style", "nav", "footer"]):
+            tag.decompose()
+        text = (soup.find("main") or soup.body or soup).get_text(separator="\n", strip=True)
     if len(text) < 100:
         raise HTTPException(422, "Too little text extracted from that URL.")
     return text[:get_settings().max_document_chars]
@@ -94,8 +100,8 @@ def kb_load_preset(body: KBLoadPresetRequest, user: dict = Depends(require_revie
     if body.name not in PRESETS:
         raise HTTPException(404, "Unknown preset.")
     url, regulation = PRESETS[body.name]
-    added = kb.ingest_text(user["org_id"], _page_text(url), source=body.name, regulation=regulation,
-                           doc_type="regulation", url=url)
+    text = _page_text(url)       # fetched first: a source that cannot be read leaves the stored copy alone
+    added = kb.replace_source(user["org_id"], text, source=body.name, regulation=regulation, url=url)
     log_action(user["id"], user["email"], "kb_load_preset", "kb", body.name)
     return {"status": "ok", "chunks_added": added}
 

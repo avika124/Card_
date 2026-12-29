@@ -15,6 +15,7 @@ Results are decision support for qualified compliance staff, not legal advice. E
 | 🏢 Company Memory | Upload prior marketing/policies, auto-check for contradictions |
 | 🧠 RAG Engine | Claude cites specific CFR sections using retrieved regulation text |
 | 🛰️ Reg Monitor | Watches CFPB, Fed, FFIEC, OCC pages daily for changes and alerts reviewers |
+| 🧾 Offer builder | Build a new card offer from a template of required disclosures, checked against fixed rules, then sent for sign-off |
 | 💵 Pricing analysis | Rule-based check of fees and rates against legal caps and live competitor pricing |
 | 🔔 Notifications | In-app + Slack + Email alerts for reviews, decisions, reg changes |
 | 📈 Analytics | Risk breakdown, top issues, submission trends, export reports |
@@ -77,10 +78,12 @@ password (`password123`) never opens an account: an administrator has to reset t
 ## First Run Checklist
 
 1. Sign in as `compliance@company.com`
-2. Go to **Train Regulations** → click the one-click preset buttons to load CFPB/Fed regulation text
-3. Go to **Company Memory** → click "Bulk load Chase sample documents" to seed prior communications
-4. Go to **Reg Monitor** → click "Load all default sources" → "Run Check Now"
-5. Sign in as `marketing@company.com` → **Submit Document** → paste any marketing copy
+2. Go to **Library → Regulations** → click **Load** beside each official source (the regulation text
+   itself, from the eCFR, the U.S. Code and the CFPB)
+3. Go to **Library → Company memory** → add earlier communications
+4. Go to **Library → Regulator monitor** → add the standard pages, then **Check now**
+5. Sign in as `marketing@company.com` → **Submit a document** → paste any marketing copy
+6. Or build one: **Offer builder** → **Start a new offer**
 
 ## User Roles
 
@@ -112,7 +115,8 @@ password (`password123`) never opens an account: an administrator has to reset t
 │   │   ├── compliance/           # The analysis, findings, review decisions, reports, analytics
 │   │   ├── regulations/          # Regulation list, knowledge base, regulator change monitor
 │   │   ├── pricing/              # Deterministic pricing analysis (no AI)
-│   │   └── market/               # Industry pricing and wording, read daily from issuers' public pages
+│   │   ├── market/               # Industry pricing and wording, read daily from issuers' public pages
+│   │   └── offers/               # Offer builder: template, fixed-rule checks, drafts, Word and PDF export
 │   ├── worker/main.py            # Background worker: runs queued jobs and the daily schedules
 │   ├── migrations/               # Database schema versions (Alembic)
 │   └── tests/
@@ -145,6 +149,20 @@ background jobs (`jobs.py`). Areas reach the database, the AI model and the job 
   saved per day and per fee tier. Clauses are grouped by wording with the numbers masked, by fixed rules
   and without a model. Issuers whose pages are drawn by script give headline figures only; the Data health
   section of Industry pricing lists every gap and its reason.
+- **Regulation library.** Official sources are the rule text itself: Regulations Z, B, V and F from the
+  eCFR, the UDAAP sections of the U.S. Code, the CFPB's UDAAP examination manual (a PDF), and current
+  agency guidance. A source is stored as short passages (about 800 characters); an analysis is sent only
+  the few passages closest to the document. Loading a source again replaces its stored copy.
+- **Offer builder.** An offer is built from a versioned template (`offers/template.py`): an ordered list
+  of blocks, each marked required or optional with its citation, laid out after the Regulation Z model
+  application table. Prices start at the industry median for the tier. Fixed rules (`offers/rules.py`,
+  using the same legal limits as the pricing analysis) check every price and that every required block
+  is present and complete; an offer cannot be sent while any check fails. The model may draft only the
+  headline and opening paragraph, and its draft is discarded unless it passes the same wording rules.
+  Sending puts the offer in the review queue as a document, where it gets the normal AI review and a
+  reviewer's decision. Exports (Word and PDF) are marked DRAFT until approved and end with an appendix
+  of every check, its result and its citation. The builder covers the federal rules listed in its
+  checks. It does not cover state law or a bank's own policies, and does not replace sign-off by counsel.
 - **AI model.** One client (`platform/llm.py`) makes every model call. It asks for a fixed JSON shape,
   treats a cut-off or refused reply as a failure, never as a result, and logs token use and cost per call.
   The model reads and explains text. Fees, rates, legal limits and pricing verdicts come from fixed rules.
@@ -183,6 +201,11 @@ POST   /api/reg-monitor/run-check
 GET    /api/analytics
 POST   /api/revenue/analyze             # deterministic pricing analysis
 GET    /api/revenue/market              # competitor pricing benchmarks and their sources
+GET    /api/offers                      # offers built here; POST to start one
+POST   /api/offers/{id}                 # save a draft: returns the document and every check
+POST   /api/offers/{id}/submit          # send for review (refused while a check fails)
+GET    /api/offers/{id}/export          # ?format=docx|pdf
+GET    /api/offers/template             # every block, its citation and wordings
 GET    /api/audit-log
 GET    /api/admin/operations            # workers, queue, schedules, failed jobs (admin)
 GET    /healthz, /readyz

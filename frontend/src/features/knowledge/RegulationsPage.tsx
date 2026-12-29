@@ -262,7 +262,15 @@ export default function RegulationsPage() {
                     </p>
                   </div>
                   {loaded.has(preset.name) ? (
-                    <span className="text-sm font-medium text-success-700">Loaded</span>
+                    <span className="flex items-center gap-4">
+                      <span className="text-sm font-medium text-success-700">Loaded</span>
+                      {isReviewer && (
+                        // Fetches the page again and replaces the stored copy, for when the regulator changes it.
+                        <Button variant="link" size="sm" aria-label={`Reload ${preset.name}`} onClick={() => load(preset.name)} loading={loading === preset.name} disabled={loading !== null && loading !== preset.name}>
+                          Reload
+                        </Button>
+                      )}
+                    </span>
                   ) : isReviewer ? (
                     <Button size="sm" onClick={() => load(preset.name)} loading={loading === preset.name} disabled={loading !== null && loading !== preset.name}>
                       Load

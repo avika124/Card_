@@ -12,15 +12,31 @@ REGULATIONS = {
     "sr117":       {"label": "SR 11-7",                 "description": "Model Risk Management"},
 }
 
+ECFR = "https://www.ecfr.gov/api/renderer/v1/content/enhanced/current"
+USCODE = "https://www.govinfo.gov/content/pkg/USCODE-2024-title12/html/USCODE-2024-title12-chap53-subchapV-partC"
+
 # One-click sources for the knowledge base: name -> (page, regulation).
+#
+# Each must return the text of the rule itself, not a page about it. Regulations come from the
+# eCFR (the government's current edition of the Code of Federal Regulations, updated daily), by
+# subpart where a whole part is larger than one document may be. Statutes come from the U.S. Code
+# at govinfo.gov.
 PRESETS = {
-    "CFPB UDAAP": ("https://www.consumerfinance.gov/compliance/supervisory-guidance/unfair-deceptive-abusive-acts-or-practices-udaaps/", "udaap"),
-    "Reg Z (TILA)": ("https://www.consumerfinance.gov/rules-policy/regulations/1026/", "tila"),
-    "Reg B (ECOA)": ("https://www.consumerfinance.gov/rules-policy/regulations/1002/", "ecoa"),
-    "Reg V (FCRA)": ("https://www.consumerfinance.gov/rules-policy/regulations/1022/", "fcra"),
-    "Reg F (FDCPA)": ("https://www.consumerfinance.gov/rules-policy/regulations/1006/", "collections"),
-    "SCRA Guide": ("https://www.consumerfinance.gov/consumer-tools/military-financial-relief/", "scra"),
-    "Fed SR 11-7": ("https://www.federalreserve.gov/supervisionreg/srletters/sr1107.htm", "sr117"),
+    "UDAAP: the prohibition (12 U.S.C. 5531)": (f"{USCODE}-sec5531.htm", "udaap"),
+    "UDAAP: prohibited acts (12 U.S.C. 5536)": (f"{USCODE}-sec5536.htm", "udaap"),
+    "CFPB UDAAP examination manual": (
+        "https://files.consumerfinance.gov/f/documents/cfpb_unfair-deceptive-abusive-acts-practices-udaaps_procedures_2023-09.pdf",
+        "udaap"),
+    "Reg Z: general rules and definitions (Subpart A)": (f"{ECFR}/title-12?part=1026&subpart=A", "tila"),
+    "Reg Z: open-end credit (Subpart B)": (f"{ECFR}/title-12?part=1026&subpart=B", "tila"),
+    "Reg Z: credit card rules (Subpart G)": (f"{ECFR}/title-12?part=1026&subpart=G", "tila"),
+    "Reg B: equal credit opportunity (Subpart A)": (f"{ECFR}/title-12?part=1002&subpart=A", "ecoa"),
+    "Reg V: fair credit reporting": (f"{ECFR}/title-12?part=1022", "fcra"),
+    "Reg F: debt collection": (f"{ECFR}/title-12?part=1006", "collections"),
+    "CFPB guide to the SCRA": (
+        "https://www.consumerfinance.gov/consumer-tools/educator-tools/servicemembers/the-servicemembers-civil-relief-act-scra/",
+        "scra"),
+    "Fed SR 26-2: model risk management": ("https://www.federalreserve.gov/supervisionreg/srletters/sr2602.htm", "sr117"),
 }
 
 

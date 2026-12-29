@@ -30,6 +30,13 @@ export const NAVIGATION: NavGroup[] = [
     ],
   },
   {
+    label: "Build",
+    items: [
+      { to: "/offers", label: "Offer builder" },
+      { to: "/offers/template", label: "Offer template" },
+    ],
+  },
+  {
     label: "Market",
     items: [
       { to: "/pricing/check", label: "Pricing check", roles: REVIEWERS },

@@ -23,6 +23,7 @@ from backend.app.documents.api import router as documents_router  # noqa: E402
 from backend.app.identity.api import router as identity_router  # noqa: E402
 from backend.app.identity.repo import bootstrap_users  # noqa: E402
 from backend.app.market.api import router as market_router  # noqa: E402
+from backend.app.offers.api import router as offers_router  # noqa: E402
 from backend.app.platform import db, jobs, legacy_import  # noqa: E402
 from backend.app.platform.api import router as platform_router  # noqa: E402
 from backend.app.platform.config import get_settings  # noqa: E402
@@ -117,7 +118,7 @@ def create_app() -> FastAPI:
         return {"name": "ComplyLine API", "version": VERSION, "docs": "/docs" if settings.enable_api_docs else None}
 
     for router in (platform_router, identity_router, documents_router, compliance_router, regulations_router,
-                   pricing_router, market_router):
+                   pricing_router, market_router, offers_router):
         app.include_router(router)
     return app
 
