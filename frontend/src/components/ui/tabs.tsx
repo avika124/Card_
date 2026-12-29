@@ -19,14 +19,14 @@ export function Tab({ className, count, children, ...props }: TabProps) {
   return (
     <Radix.Trigger
       className={cn(
-        "group -mb-px inline-flex h-10 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium text-ink-3 transition-colors hover:text-ink data-[state=active]:border-brand-600 data-[state=active]:text-brand-700",
+        "group -mb-px inline-flex h-10 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium text-ink-3 transition-colors hover:text-ink data-[state=active]:border-ink data-[state=active]:text-ink",
         className,
       )}
       {...props}
     >
       {children}
       {count !== undefined && (
-        <span className="tabular rounded-full bg-neutral-100 px-1.5 text-xs text-ink-2 group-data-[state=active]:bg-brand-50 group-data-[state=active]:text-brand-700">
+        <span className="tabular text-xs text-ink-3 group-data-[state=active]:text-ink-2">
           {count}
         </span>
       )}

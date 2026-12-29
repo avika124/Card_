@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import type { Finding, Submission, SubmissionDetail } from "@/lib/api/types";
 import { httpError, mockApi, renderApp, submitter } from "@/test/render";
@@ -9,7 +9,7 @@ const submission: Submission = {
   id: "sub-1",
   title: "Spring mailer",
   document_name: "",
-  document_text: "0% intro APR for 15 months",
+  document_text: "Boost your cash back. 0% intro APR\nfor 15 months on purchases. Tap to activate.",
   doc_type: "marketing",
   product: "Freedom Unlimited",
   channel: "email",
@@ -32,7 +32,7 @@ const finding = (id: string, severity: Finding["severity"], issue: string, extra
   regulation: "udaap",
   detail: "Detail of the issue.",
   regulatory_citation: "12 CFR 1026.16",
-  excerpt: "0% intro APR",
+  excerpt: "0% Intro APR for 15 months",
   recommendation: "State the go-to rate.",
   is_false_positive: false,
   ...extra,
@@ -58,10 +58,50 @@ describe("SubmissionDetailPage", () => {
     mockApi({ ...base, "GET /submissions/sub-1": () => detail() });
     open();
     expect(await screen.findByRole("heading", { name: "Promotional APR without the go-to rate" })).toBeInTheDocument();
-    expect(screen.getAllByText("12 CFR 1026.16")).toHaveLength(2); // both findings cite their rule
-    expect(screen.getByText("State the go-to rate.")).toBeInTheDocument();
+    const finding = screen.getByRole("heading", { name: "Promotional APR without the go-to rate" }).closest("li")!;
+    expect(within(finding).getByText("Why it matters")).toBeInTheDocument();
+    expect(within(finding).getByText("Rule: 12 CFR 1026.16")).toBeInTheDocument();
+    expect(within(finding).getByText("How to fix it")).toBeInTheDocument();
+    expect(within(finding).getByText("State the go-to rate.")).toBeInTheDocument();
     expect(screen.getByText("High risk")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Findings/ })).toHaveTextContent("1"); // passes are not issues
+    expect(screen.getByText(/1 high finding is open/)).toBeInTheDocument();
+    // A passed check is listed apart from the issues, not among them.
+    expect(within(screen.getByRole("list", { name: "Open findings" })).getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("1 check passed")).toBeInTheDocument();
+  });
+
+  it("highlights the quoted wording in the document, and links it with its finding both ways", async () => {
+    mockApi({ ...base, "GET /submissions/sub-1": () => detail() });
+    open();
+    // Found despite the line break and the different capitals.
+    const passage = await screen.findByRole("button", { name: /Go to the finding: Promotional APR without the go-to rate/ });
+    expect(passage).toHaveTextContent("0% intro APR for 15 months");
+    expect(passage).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(screen.getByRole("button", { name: "Show in the document" }));
+    expect(passage).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(passage).toHaveFocus());
+
+    fireEvent.click(passage);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Promotional APR without the go-to rate" })).toHaveFocus());
+  });
+
+  it("does not offer to show wording that is not in the document", async () => {
+    mockApi({ ...base, "GET /submissions/sub-1": () => detail({ findings: [finding("f1", "high", "Missing disclosure", { excerpt: "annual fee of $95" })] }) });
+    open();
+    expect(await screen.findByRole("heading", { name: "Missing disclosure" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show in the document" })).not.toBeInTheDocument();
+    expect(screen.getByText("Nothing is highlighted.")).toBeInTheDocument();
+  });
+
+  it("copies the suggested fix", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    mockApi({ ...base, "GET /submissions/sub-1": () => detail() });
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Copy the fix" }));
+    expect(writeText).toHaveBeenCalledWith("State the go-to rate.");
+    expect(await screen.findByText("Copied")).toBeInTheDocument();
   });
 
   it("while the analysis runs, says so and shows no findings or decision", async () => {

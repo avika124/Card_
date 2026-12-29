@@ -1,8 +1,6 @@
-import { CircleCheck, CircleX, Eye, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Callout } from "@/components/ui/feedback";
 import { Field, Textarea } from "@/components/ui/field";
 import { toast } from "@/components/ui/toast";
@@ -12,11 +10,11 @@ import { DECISION_LABEL, formatDateTime } from "@/lib/format";
 
 import { useRecordDecision } from "./api";
 
-const OPTIONS: { value: Decision; label: string; hint: string; icon: LucideIcon; selected: string }[] = [
-  { value: "approved", label: "Approve", hint: "Cleared to go out as written.", icon: CircleCheck, selected: "border-success-500 bg-success-50" },
-  { value: "rejected", label: "Reject", hint: "Must be changed and resubmitted.", icon: CircleX, selected: "border-danger-500 bg-danger-50" },
-  { value: "escalated", label: "Escalate", hint: "Needs Legal or a senior reviewer.", icon: TriangleAlert, selected: "border-warning-500 bg-warning-50" },
-  { value: "in_review", label: "Mark as in review", hint: "You are working on it; no decision yet.", icon: Eye, selected: "border-info-500 bg-info-50" },
+const OPTIONS: { value: Decision; label: string; hint: string }[] = [
+  { value: "approved", label: "Approve", hint: "Cleared to go out as written." },
+  { value: "rejected", label: "Reject", hint: "Must be changed and resubmitted." },
+  { value: "escalated", label: "Escalate", hint: "Needs Legal or a senior reviewer." },
+  { value: "in_review", label: "Mark as in review", hint: "You are working on it; no decision yet." },
 ];
 
 const DONE: Record<Decision, string> = {
@@ -46,9 +44,7 @@ export function DecisionPanel({ submissionId, status, openHigh, latest }: Props)
 
   if (decided && !reopened) {
     return (
-      <Card>
-        <CardHeader title="Decision" />
-        <CardBody>
+      <div>
           <p className="text-sm text-ink-2">
             {latest ? (
               <>
@@ -63,8 +59,7 @@ export function DecisionPanel({ submissionId, status, openHigh, latest }: Props)
           <Button className="mt-4" size="sm" onClick={() => setReopened(true)}>
             Change the decision
           </Button>
-        </CardBody>
-      </Card>
+      </div>
     );
   }
 
@@ -89,20 +84,19 @@ export function DecisionPanel({ submissionId, status, openHigh, latest }: Props)
   }
 
   return (
-    <Card>
-      <CardHeader title="Your decision" description="Recorded in the audit log with your name." />
-      <CardBody className="space-y-4">
+    <div className="space-y-4">
+        <p className="text-13 text-ink-3">Recorded in the audit log with your name.</p>
         <fieldset>
           <legend className="sr-only">Decision</legend>
-          <div className="space-y-2">
+          <div className="grid gap-x-6 sm:grid-cols-2">
             {OPTIONS.map((option) => {
               const checked = decision === option.value;
               return (
                 <label
                   key={option.value}
                   className={cn(
-                    "flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-500",
-                    checked ? option.selected : "border-line hover:bg-neutral-50",
+                    "flex cursor-pointer items-start gap-3 border-t border-line py-2.5 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand-500",
+                    checked && "border-ink",
                   )}
                 >
                   <input
@@ -111,9 +105,8 @@ export function DecisionPanel({ submissionId, status, openHigh, latest }: Props)
                     value={option.value}
                     checked={checked}
                     onChange={() => setDecision(option.value)}
-                    className="sr-only"
+                    className="mt-1 size-4 shrink-0 accent-ink focus-visible:outline-none"
                   />
-                  <option.icon className={cn("mt-0.5 size-4 shrink-0", checked ? "text-ink" : "text-ink-3")} aria-hidden />
                   <span className="min-w-0">
                     <span className="block text-sm font-medium text-ink">{option.label}</span>
                     <span className="block text-13 text-ink-3">{option.hint}</span>
@@ -156,7 +149,6 @@ export function DecisionPanel({ submissionId, status, openHigh, latest }: Props)
           </Button>
           {reopened && <Button onClick={() => setReopened(false)}>Cancel</Button>}
         </div>
-      </CardBody>
-    </Card>
+    </div>
   );
 }

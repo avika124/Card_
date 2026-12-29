@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import { Button } from "./button";
 import { useReturnFocus } from "./use-return-focus";
 
-const overlay = "fixed inset-0 z-40 bg-nav/45 animate-fade-in";
+const overlay = "fixed inset-0 z-40 bg-ink/40 animate-fade-in";
 const panel =
   "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-line bg-surface shadow-lg animate-rise-in focus-visible:outline-none";
 
@@ -34,7 +34,7 @@ export function Dialog({ open, onOpenChange, title, description, footer, size = 
         <Radix.Content className={cn(panel, WIDTH[size])} {...returnFocus}>
           <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-4">
             <div className="min-w-0">
-              <Radix.Title className="text-lg font-semibold text-ink">{title}</Radix.Title>
+              <Radix.Title className="font-serif text-lg font-semibold text-ink">{title}</Radix.Title>
               {description ? (
                 <Radix.Description className="mt-1 text-13 text-ink-3">{description}</Radix.Description>
               ) : (
@@ -84,7 +84,7 @@ export function ConfirmDialog({
       <AlertDialog.Portal>
         <AlertDialog.Overlay className={overlay} />
         <AlertDialog.Content className={cn(panel, "max-w-md p-6")} {...returnFocus}>
-          <AlertDialog.Title className="text-lg font-semibold text-ink">{title}</AlertDialog.Title>
+          <AlertDialog.Title className="font-serif text-lg font-semibold text-ink">{title}</AlertDialog.Title>
           <AlertDialog.Description className="mt-2 text-sm text-ink-2">{description}</AlertDialog.Description>
           <div className="mt-6 flex flex-wrap justify-end gap-2">
             <AlertDialog.Cancel asChild>

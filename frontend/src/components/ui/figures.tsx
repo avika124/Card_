@@ -49,7 +49,7 @@ export function StatTile({ label, value, note, icon: Icon, to, className }: Stat
       {note && <div className="mt-1 text-13 text-ink-3">{note}</div>}
     </>
   );
-  const classes = cn("block rounded-lg border border-line bg-surface p-4 shadow-xs", className);
+  const classes = cn("block rounded-md border border-line bg-surface p-4", className);
   return to ? (
     <Link to={to} className={cn(classes, "transition-colors hover:border-line-strong hover:bg-neutral-50")}>
       {body}

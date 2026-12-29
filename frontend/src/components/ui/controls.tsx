@@ -64,13 +64,13 @@ export function FilterTabs<T extends string>({ label, value, onChange, options, 
             className={cn(
               "inline-flex h-8 items-center gap-2 rounded-full border px-3 text-13 font-medium transition-colors",
               active
-                ? "border-brand-600 bg-brand-600 text-white"
+                ? "border-ink bg-ink text-white"
                 : "border-line-strong bg-surface text-ink-2 hover:bg-neutral-50 hover:text-ink",
             )}
           >
             {option.label}
             {option.count !== undefined && (
-              <span className={cn("tabular text-xs", active ? "text-brand-100" : "text-ink-3")}>{option.count}</span>
+              <span className={cn("tabular text-xs", active ? "text-neutral-200" : "text-ink-3")}>{option.count}</span>
             )}
           </button>
         );
@@ -169,7 +169,7 @@ export function FileDrop({ file, onChange, accept, hint, label = "Document file"
       <Upload className="size-5 text-ink-3" aria-hidden />
       <p className="mt-3 text-sm text-ink-2">
         Drop a file here, or{" "}
-        <button type="button" className="rounded-sm font-medium text-brand-600 hover:text-brand-700 hover:underline" onClick={() => input.current?.click()}>
+        <button type="button" className="rounded-sm font-medium text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-brand-700" onClick={() => input.current?.click()}>
           choose a file
         </button>
       </p>

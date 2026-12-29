@@ -12,7 +12,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/ibm-plex-sans": "^6.0.1",
+    "@fontsource-variable/source-serif-4": "^6.0.2",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.109.0",
     "class-variance-authority": "^0.7.1",

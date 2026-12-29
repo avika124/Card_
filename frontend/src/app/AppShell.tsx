@@ -1,4 +1,4 @@
-import { ChevronDown, FilePlus2, KeyRound, LogOut, Menu as MenuIcon, X } from "lucide-react";
+import { ChevronDown, KeyRound, LogOut, Menu as MenuIcon, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { Suspense, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -83,7 +83,7 @@ export function AppShell() {
 
       <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-nav/45 animate-fade-in lg:hidden" />
+          <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/40 animate-fade-in lg:hidden" />
           <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] shadow-lg animate-slide-in focus-visible:outline-none lg:hidden" {...returnFocus}>
             <Dialog.Title className="sr-only">Menu</Dialog.Title>
             <Dialog.Description className="sr-only">Main navigation</Dialog.Description>
@@ -93,7 +93,7 @@ export function AppShell() {
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Close menu"
-                className="absolute top-3 right-3 text-nav-ink-2 hover:bg-nav-raised hover:text-white"
+                className="absolute top-3 right-3"
               >
                 <X />
               </Button>
@@ -102,7 +102,7 @@ export function AppShell() {
         </Dialog.Portal>
       </Dialog.Root>
 
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-canvas/95 px-4 backdrop-blur sm:px-6 lg:px-10">
         <Button variant="ghost" size="icon" className="-ml-2 lg:hidden" aria-label="Open menu" onClick={() => setDrawerOpen(true)}>
           <MenuIcon />
         </Button>
@@ -112,10 +112,7 @@ export function AppShell() {
         </p>
         {location.pathname !== "/submit" && (
           <Button asChild variant="primary" size="sm" className="hidden sm:inline-flex">
-            <Link to="/submit">
-              <FilePlus2 />
-              Submit a document
-            </Link>
+            <Link to="/submit">Submit a document</Link>
           </Button>
         )}
         <NotificationsMenu />

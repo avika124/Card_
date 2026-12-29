@@ -72,7 +72,7 @@ export default function ReportsPage() {
   // red, green and amber) from sitting next to each other; checked with the palette validator.
   const parts: Part[] = [
     { key: "approved", label: "Approved", value: count("approved"), tone: "success" },
-    { key: "open", label: "Waiting for review", value: count("pending") + count("in_review"), tone: "brand" },
+    { key: "open", label: "Waiting for review", value: count("pending") + count("in_review"), tone: "info" },
     { key: "escalated", label: "Escalated", value: count("escalated"), tone: "warning" },
     { key: "rejected", label: "Rejected", value: count("rejected"), tone: "danger" },
   ];

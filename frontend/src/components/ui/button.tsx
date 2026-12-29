@@ -11,13 +11,13 @@ const button = cva(
   {
     variants: {
       variant: {
-        primary: "bg-brand-600 text-white shadow-xs hover:bg-brand-700 active:bg-brand-800",
+        primary: "bg-ink text-white hover:bg-ink-2 active:bg-ink",
         secondary:
-          "border border-line-strong bg-surface text-ink shadow-xs hover:bg-neutral-50 active:bg-neutral-100",
+          "border border-line-strong bg-surface text-ink hover:bg-neutral-50 active:bg-neutral-100",
         ghost: "text-ink-2 hover:bg-neutral-100 hover:text-ink active:bg-neutral-200",
-        danger: "bg-danger-600 text-white shadow-xs hover:bg-danger-700",
+        danger: "bg-danger-600 text-white hover:bg-danger-700",
         "danger-ghost": "text-danger-700 hover:bg-danger-50 active:bg-danger-100",
-        link: "h-auto rounded-sm p-0 text-brand-600 underline-offset-4 hover:text-brand-700 hover:underline",
+        link: "h-auto rounded-sm p-0 text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-brand-700",
       },
       size: {
         sm: "h-8 px-3 text-13",

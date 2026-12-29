@@ -12,34 +12,35 @@
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  /* Surfaces and lines */
-  --color-canvas: #f5f6f8;
-  --color-surface: #ffffff;
-  --color-sunken: #f0f2f5;
-  --color-line: #e3e6ec;
-  --color-line-strong: #cdd3dc;
+  /* Surfaces and lines: warm paper, not grey. */
+  --color-canvas: #f5f2ea;
+  --color-surface: #fffefa;
+  --color-sunken: #ede8dc;
+  --color-line: #e0d9ca;
+  --color-line-strong: #c6bda9;
 
   /* Text */
-  --color-ink: #101828;
-  --color-ink-2: #3d4a5c;
-  --color-ink-3: #5d6b7e;
-  --color-ink-disabled: #98a2b3;
+  --color-ink: #1c1a15;
+  --color-ink-2: #45413a;
+  --color-ink-3: #696357;
+  --color-ink-disabled: #a09a8c;
 
-  /* Brand */
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #dde5ff;
-  --color-brand-200: #c0cdff;
-  --color-brand-500: #3d5fe0;
-  --color-brand-600: #2747c8;
-  --color-brand-700: #1f3aa6;
-  --color-brand-800: #1a2f82;
+  /* Brand: a deep green. Used for the mark, links, focus and selection. The main
+     button is ink, so that green on screen never reads as "approved". */
+  --color-brand-50: #eef4ef;
+  --color-brand-100: #dce9df;
+  --color-brand-200: #b9d3c1;
+  --color-brand-500: #2f7d5b;
+  --color-brand-600: #1f6347;
+  --color-brand-700: #174e38;
+  --color-brand-800: #113b2a;
 
-  /* Navigation (dark) */
-  --color-nav: #0b1736;
-  --color-nav-raised: #16244a;
-  --color-nav-line: #22315a;
-  --color-nav-ink: #e6eaf5;
-  --color-nav-ink-2: #a3aecb;
+  /* The dark tone: sign-in panel, tooltips and the shade behind dialogs. */
+  --color-nav: #14312a;
+  --color-nav-raised: #1e4238;
+  --color-nav-line: #2b5247;
+  --color-nav-ink: #e8efe9;
+  --color-nav-ink-2: #a9bdb2;
 
   /* Meaning. Used for state only, always with a word or an icon beside the colour. */
   --color-danger-50: #fef3f2;
@@ -67,14 +68,16 @@
   --color-info-500: #257de0;
   --color-info-700: #1a56a8;
 
-  --color-neutral-50: #f6f7f9;
-  --color-neutral-100: #eceff3;
-  --color-neutral-200: #dde1e8;
-  --color-neutral-500: #8a94a6;
-  --color-neutral-700: #3d4a5c;
+  --color-neutral-50: #f8f5ef;
+  --color-neutral-100: #efeadf;
+  --color-neutral-200: #e0d9ca;
+  --color-neutral-500: #8c8576;
+  --color-neutral-700: #45413a;
 
   /* Type */
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Headings and the documents under review are set in a serif. */
+  --font-serif: "Source Serif 4 Variable", "Iowan Old Style", Georgia, "Times New Roman", serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
 
   --text-xs: 0.75rem;
@@ -95,15 +98,15 @@
   --text-3xl--line-height: 2.625rem;
 
   /* Shape and depth */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
-  --radius-xl: 14px;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
 
-  --shadow-xs: 0 1px 2px rgb(16 24 40 / 0.05);
-  --shadow-sm: 0 1px 3px rgb(16 24 40 / 0.08), 0 1px 2px rgb(16 24 40 / 0.04);
-  --shadow-md: 0 8px 20px -4px rgb(16 24 40 / 0.12), 0 2px 6px -2px rgb(16 24 40 / 0.06);
-  --shadow-lg: 0 24px 48px -12px rgb(16 24 40 / 0.22);
+  --shadow-xs: 0 1px 2px rgb(28 26 21 / 0.05);
+  --shadow-sm: 0 1px 3px rgb(28 26 21 / 0.08), 0 1px 2px rgb(28 26 21 / 0.04);
+  --shadow-md: 0 8px 20px -4px rgb(28 26 21 / 0.12), 0 2px 6px -2px rgb(28 26 21 / 0.06);
+  --shadow-lg: 0 24px 48px -12px rgb(28 26 21 / 0.22);
 
   --animate-fade-in: fade-in 150ms ease-out;
   --animate-rise-in: rise-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -126,7 +129,6 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    font-feature-settings: "cv11", "ss03";
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }

@@ -1,4 +1,5 @@
-import "@fontsource-variable/inter";
+import "@fontsource-variable/ibm-plex-sans";
+import "@fontsource-variable/source-serif-4";
 import "./styles/index.css";
 
 import { StrictMode } from "react";

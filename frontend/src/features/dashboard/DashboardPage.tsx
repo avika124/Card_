@@ -1,195 +1,257 @@
-import { ArrowRight, CircleCheck, Files, Hourglass, Inbox, TriangleAlert } from "lucide-react";
-import { useMemo } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-import { StatusChip } from "@/components/status";
-import { SEVERITY_FIGURE_TONE } from "@/components/status-tones";
+import { RiskText, StatusText } from "@/components/status";
 import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { EmptyState, ErrorState, Skeleton, SkeletonRows } from "@/components/ui/feedback";
-import { SegmentedBar, StatTile, type Part } from "@/components/ui/figures";
-import { Page, PageHeader } from "@/components/ui/layout";
-import { useAnalytics, useSubmissions } from "@/features/submissions/api";
+import { ErrorState, Skeleton } from "@/components/ui/feedback";
+import { Page } from "@/components/ui/layout";
+import { useSubmissions } from "@/features/submissions/api";
 import { byUrgency } from "@/features/submissions/logic";
-import { SubmissionsTable } from "@/features/submissions/SubmissionsTable";
-import type { Severity, SubmissionSummary } from "@/lib/api/types";
-import { useAuth, useUser } from "@/lib/auth";
-import { formatRelative, RISK_LABEL } from "@/lib/format";
+import type { FindingCounts, SubmissionSummary } from "@/lib/api/types";
+import { useAuth } from "@/lib/auth";
+import { CHANNEL_LABEL, formatRelative, humanize, plural } from "@/lib/format";
 
-function Tiles({ children }: { children: React.ReactNode }) {
-  return <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{children}</div>;
+const NONE: SubmissionSummary[] = [];
+const link = "font-medium text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-brand-700";
+
+/** "Freedom Unlimited · Email": what the document is for and where it will appear. */
+function where(row: SubmissionSummary): string {
+  const parts = [row.product === "general" ? "" : row.product, CHANNEL_LABEL[row.channel] ?? humanize(row.channel)];
+  return parts.filter(Boolean).join(" · ");
 }
 
-function TileSkeletons() {
+function openFindings(counts: FindingCounts | undefined): string {
+  if (!counts) return "";
+  const levels = (["high", "medium", "low"] as const).filter((level) => counts[level] > 0);
+  return levels.map((level) => `${counts[level]} ${level}`).join(", ");
+}
+
+function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <Tiles>
-      {Array.from({ length: 4 }, (_, index) => (
-        <Skeleton key={index} className="h-[6.5rem] rounded-lg" />
-      ))}
-    </Tiles>
+    <section className="mt-10">
+      <div className="flex items-baseline justify-between gap-4 border-b border-ink pb-2">
+        <h2 className="font-serif text-lg font-semibold text-ink">{title}</h2>
+        {aside && <div className="text-13">{aside}</div>}
+      </div>
+      {children}
+    </section>
   );
 }
 
+/** One document in a list: the title and what it is on the left, where it stands on the right. */
+function Row({ row, meta, right, note }: { row: SubmissionSummary; meta: ReactNode; right: ReactNode; note: ReactNode }) {
+  return (
+    <li className="border-b border-line">
+      <Link
+        to={`/submissions/${row.id}`}
+        className="group flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-1 py-3.5 hover:bg-surface"
+      >
+        <span className="min-w-0 flex-1 basis-72">
+          <span className="block truncate text-base font-medium text-ink group-hover:underline">{row.title}</span>
+          <span className="mt-0.5 block text-13 text-ink-3">{meta}</span>
+        </span>
+        <span className="shrink-0 text-sm sm:text-right">
+          <span className="block">{right}</span>
+          <span className="mt-0.5 block text-13 text-ink-3">{note}</span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+function Urgency({ row }: { row: SubmissionSummary }) {
+  if (row.priority === "urgent") return <span className="font-medium text-danger-700"> · Urgent</span>;
+  if (row.priority === "high") return <span className="font-medium text-warning-700"> · High priority</span>;
+  return null;
+}
+
 function ReviewerDashboard({ rows }: { rows: SubmissionSummary[] }) {
-  const analytics = useAnalytics();
-  const waiting = useMemo(() => rows.filter((row) => row.status === "pending" || row.status === "in_review").sort(byUrgency), [rows]);
-  const decided = rows.filter((row) => row.status === "approved" || row.status === "rejected" || row.status === "escalated");
+  const waiting = rows.filter((row) => row.status === "pending" || row.status === "in_review").sort(byUrgency);
+  const analysing = rows.filter((row) => row.status === "analyzing");
+  const decided = rows
+    .filter((row) => row.status === "approved" || row.status === "rejected" || row.status === "escalated")
+    .sort((a, b) => (b.reviewed_at ?? "").localeCompare(a.reviewed_at ?? ""));
   const highRisk = waiting.filter((row) => row.overall_risk === "high").length;
   const oldest = waiting.reduce<string | null>((first, row) => (!first || row.submitted_at < first ? row.submitted_at : first), null);
-
-  const assessed = rows.filter((row) => row.overall_risk);
-  const parts: Part[] = (["high", "medium", "low", "pass"] as Severity[]).map((level) => ({
-    key: level,
-    label: RISK_LABEL[level],
-    value: assessed.filter((row) => row.overall_risk === level).length,
-    tone: SEVERITY_FIGURE_TONE[level],
-  }));
+  const shown = waiting.slice(0, 8);
 
   return (
     <>
-      <Tiles>
-        <StatTile
-          label="Waiting for review"
-          value={waiting.length}
-          icon={Inbox}
-          to="/queue"
-          note={oldest ? `Oldest submitted ${formatRelative(oldest)}` : "The queue is clear"}
-        />
-        <StatTile label="High risk in the queue" value={highRisk} icon={TriangleAlert} to="/queue" note="Have at least one high-severity finding" />
-        <StatTile label="Decided" value={decided.length} icon={CircleCheck} to="/submissions?status=decided" note={`${rows.filter((row) => row.status === "approved").length} approved`} />
-        <StatTile
-          label="All submissions"
-          value={analytics.data?.total_submissions ?? rows.length}
-          icon={Files}
-          to="/submissions"
-          note={`${rows.filter((row) => row.status === "analyzing").length} being analysed`}
-        />
-      </Tiles>
+      <h1 className="font-serif text-3xl font-semibold tracking-tight text-balance text-ink">
+        {waiting.length === 0
+          ? "Nothing is waiting for you"
+          : `${plural(waiting.length, "document needs", "documents need")} your decision`}
+      </h1>
+      <p className="mt-2 max-w-2xl text-base text-ink-2">
+        {waiting.length === 0 ? (
+          "New documents appear here once they have been analysed."
+        ) : (
+          <>
+            {highRisk > 0 ? `${highRisk} ${highRisk === 1 ? "is" : "are"} high risk. ` : "None is high risk. "}
+            {oldest && `The oldest was submitted ${formatRelative(oldest)}.`}
+          </>
+        )}
+        {analysing.length > 0 &&
+          ` ${plural(analysing.length, "more is", "more are")} being analysed and will join the queue.`}
+      </p>
 
-      <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <Card>
-          <CardHeader
-            title="Next in the queue"
-            description="Most urgent first."
-            actions={
-              waiting.length > 0 && (
-                <Button asChild variant="ghost" size="sm">
-                  <Link to="/queue">
-                    Open the queue
-                    <ArrowRight />
-                  </Link>
-                </Button>
-              )
-            }
-          />
-          {waiting.length === 0 ? (
-            <EmptyState icon={CircleCheck} title="Nothing is waiting" description="New submissions will appear here once they have been analysed." />
-          ) : (
-            <div className="border-t border-line">
-              <SubmissionsTable rows={waiting.slice(0, 6)} caption="The next documents waiting for review" />
-            </div>
-          )}
-        </Card>
-        <Card>
-          <CardHeader title="Risk across submissions" description={`${assessed.length} assessed documents, by their most serious open finding.`} />
-          <CardBody>
-            <SegmentedBar label="Assessed submissions by risk" parts={parts} />
-          </CardBody>
-        </Card>
-      </div>
+      {waiting.length > 0 && (
+        <Section
+          title="Waiting for you"
+          aside={
+            <Link to="/queue" className={link}>
+              {waiting.length > shown.length ? `See all ${waiting.length}` : "Open the queue"}
+            </Link>
+          }
+        >
+          <ul aria-label="Documents waiting for your decision">
+            {shown.map((row) => (
+              <Row
+                key={row.id}
+                row={row}
+                meta={
+                  <>
+                    {where(row)} · from {row.submitter_name ?? "an unknown sender"}
+                    <Urgency row={row} />
+                  </>
+                }
+                right={<RiskText risk={row.overall_risk} />}
+                note={
+                  <>
+                    {openFindings(row.finding_counts) || "No open findings"} · {formatRelative(row.submitted_at)}
+                  </>
+                }
+              />
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {decided.length > 0 && (
+        <Section
+          title="Decided recently"
+          aside={
+            <Link to="/submissions?status=decided" className={link}>
+              See all
+            </Link>
+          }
+        >
+          <ul aria-label="Recently decided documents">
+            {decided.slice(0, 5).map((row) => (
+              <Row
+                key={row.id}
+                row={row}
+                meta={
+                  <>
+                    {where(row)} · from {row.submitter_name ?? "an unknown sender"}
+                  </>
+                }
+                right={<StatusText status={row.status} />}
+                note={formatRelative(row.reviewed_at)}
+              />
+            ))}
+          </ul>
+        </Section>
+      )}
     </>
   );
 }
 
 function SubmitterDashboard({ rows }: { rows: SubmissionSummary[] }) {
-  const count = (...statuses: SubmissionSummary["status"][]) => rows.filter((row) => statuses.includes(row.status)).length;
-  const recent = rows.slice(0, 6);
+  const attention = rows.filter((row) => row.status === "rejected" || row.status === "failed");
+  const open = rows.filter((row) => ["analyzing", "pending", "in_review", "escalated"].includes(row.status));
+  const approved = rows.filter((row) => row.status === "approved");
+
+  if (rows.length === 0) {
+    return (
+      <>
+        <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">Nothing submitted yet</h1>
+        <p className="mt-2 max-w-2xl text-base text-ink-2">
+          Submit marketing copy, a disclosure, a script or a policy to have it checked before it goes out. Results
+          usually take one to two minutes, then a reviewer makes the decision.
+        </p>
+        <Button asChild variant="primary" size="lg" className="mt-6">
+          <Link to="/submit">Submit a document</Link>
+        </Button>
+      </>
+    );
+  }
+
+  const list = (items: SubmissionSummary[], label: string, note: (row: SubmissionSummary) => ReactNode) => (
+    <ul aria-label={label}>
+      {items.map((row) => (
+        <Row key={row.id} row={row} meta={where(row)} right={<StatusText status={row.status} />} note={note(row)} />
+      ))}
+    </ul>
+  );
+
   return (
     <>
-      <Tiles>
-        <StatTile label="Submitted" value={rows.length} icon={Files} to="/submissions" />
-        <StatTile label="Waiting for a decision" value={count("pending", "in_review", "analyzing")} icon={Hourglass} to="/submissions?status=open" />
-        <StatTile label="Approved" value={count("approved")} icon={CircleCheck} to="/submissions?status=approved" />
-        <StatTile label="Rejected or escalated" value={count("rejected", "escalated")} icon={TriangleAlert} to="/submissions?status=decided" note="Open one to read the reviewer's notes" />
-      </Tiles>
-      <Card className="mt-6">
-        <CardHeader
-          title="Your recent submissions"
-          actions={
-            rows.length > recent.length && (
-              <Button asChild variant="ghost" size="sm">
-                <Link to="/submissions">
-                  See all
-                  <ArrowRight />
-                </Link>
-              </Button>
+      <h1 className="font-serif text-3xl font-semibold tracking-tight text-balance text-ink">
+        {attention.length > 0
+          ? `${plural(attention.length, "document needs", "documents need")} your attention`
+          : open.length > 0
+            ? `${plural(open.length, "document is", "documents are")} with the reviewers`
+            : "All your documents have been decided"}
+      </h1>
+      <p className="mt-2 max-w-2xl text-base text-ink-2">
+        {attention.length > 0 && open.length > 0 && `${plural(open.length, "more is", "more are")} with the reviewers. `}
+        {approved.length > 0 ? `${plural(approved.length, "has", "have")} been approved.` : "Nothing has been approved yet."}
+      </p>
+
+      {attention.length > 0 && (
+        <Section title="Needs your attention">
+          {list(attention, "Documents that need your attention", (row) =>
+            row.status === "failed" ? "The analysis did not finish. Submit it again." : "Open it to read the reviewer\u2019s notes.",
+          )}
+        </Section>
+      )}
+      {open.length > 0 && (
+        <Section title="With the reviewers">
+          {list(open, "Documents with the reviewers", (row) => `Submitted ${formatRelative(row.submitted_at)}`)}
+        </Section>
+      )}
+      {approved.length > 0 && (
+        <Section
+          title="Approved"
+          aside={
+            approved.length > 5 && (
+              <Link to="/submissions?status=approved" className={link}>
+                See all {approved.length}
+              </Link>
             )
           }
-        />
-        {rows.length === 0 ? (
-          <EmptyState
-            icon={Files}
-            title="Nothing submitted yet"
-            description="Submit marketing copy, a disclosure, a script or a policy to have it checked before it goes out."
-            action={
-              <Button asChild variant="primary">
-                <Link to="/submit">Submit a document</Link>
-              </Button>
-            }
-          />
-        ) : (
-          <div className="border-t border-line">
-            <SubmissionsTable rows={recent} showSubmitter={false} caption="Your recent submissions" />
-          </div>
-        )}
-      </Card>
+        >
+          {list(approved.slice(0, 5), "Approved documents", (row) => `Approved ${formatRelative(row.reviewed_at)}`)}
+        </Section>
+      )}
     </>
   );
 }
 
 export default function DashboardPage() {
-  const user = useUser();
   const { isReviewer } = useAuth();
   const submissions = useSubmissions();
-  const firstName = user.name.trim().split(/\s+/)[0];
-  const analyzing = (submissions.data ?? []).filter((row) => row.status === "analyzing");
+  const rows = submissions.data ?? NONE;
 
   return (
-    <Page>
-      <PageHeader
-        title={`Welcome back, ${firstName}`}
-        description={isReviewer ? "What needs a decision, and where the risk is." : "Where your documents stand."}
-      />
+    <Page narrow>
       {submissions.isPending ? (
-        <>
-          <TileSkeletons />
-          <Card className="mt-6">
-            <SkeletonRows />
-          </Card>
-        </>
+        <div aria-busy="true" aria-label="Loading">
+          <Skeleton className="h-10 w-2/3" />
+          <Skeleton className="mt-3 h-5 w-1/2" />
+          <div className="mt-12 space-y-4">
+            {Array.from({ length: 4 }, (_, index) => (
+              <Skeleton key={index} className="h-12" />
+            ))}
+          </div>
+        </div>
       ) : submissions.isError ? (
-        <Card>
-          <ErrorState what="the dashboard" error={submissions.error} onRetry={() => submissions.refetch()} />
-        </Card>
+        <ErrorState what="your documents" error={submissions.error} onRetry={() => submissions.refetch()} />
+      ) : isReviewer ? (
+        <ReviewerDashboard rows={rows} />
       ) : (
-        <>
-          {analyzing.length > 0 && (
-            <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-info-200 bg-info-50 px-4 py-3 text-sm text-ink-2">
-              <StatusChip status="analyzing" />
-              {analyzing.length === 1 ? (
-                <span>
-                  <Link to={`/submissions/${analyzing[0]!.id}`} className="font-medium text-brand-700 hover:underline">
-                    {analyzing[0]!.title}
-                  </Link>{" "}
-                  is being analysed.
-                </span>
-              ) : (
-                <span>{analyzing.length} documents are being analysed.</span>
-              )}
-            </div>
-          )}
-          {isReviewer ? <ReviewerDashboard rows={submissions.data} /> : <SubmitterDashboard rows={submissions.data} />}
-        </>
+        <SubmitterDashboard rows={rows} />
       )}
     </Page>
   );

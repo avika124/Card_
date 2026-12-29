@@ -1,27 +1,8 @@
-import {
-  Activity,
-  BadgeDollarSign,
-  BookOpenText,
-  Building2,
-  ChartColumn,
-  FilePlus2,
-  Files,
-  Inbox,
-  Landmark,
-  LayoutDashboard,
-  Radar,
-  ScrollText,
-  Settings,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
-
 import type { Role } from "@/lib/api/types";
 
 export interface NavItem {
   to: string;
   label: string;
-  icon: LucideIcon;
   /** Who sees it. Everyone, when left out. */
   roles?: readonly Role[];
   /** A different label for people who only submit ("My submissions"). */
@@ -39,38 +20,38 @@ const REVIEWERS = ["compliance", "legal", "admin"] as const;
 const ADMINS = ["admin"] as const;
 
 export const NAVIGATION: NavGroup[] = [
-  { label: null, items: [{ to: "/", label: "Dashboard", icon: LayoutDashboard }] },
+  { label: null, items: [{ to: "/", label: "Dashboard" }] },
   {
     label: "Review",
     items: [
-      { to: "/submit", label: "Submit a document", icon: FilePlus2 },
-      { to: "/queue", label: "Review queue", icon: Inbox, roles: REVIEWERS, showsQueueCount: true },
-      { to: "/submissions", label: "All submissions", submitterLabel: "My submissions", icon: Files },
-      { to: "/reports", label: "Reports", icon: ChartColumn, roles: REVIEWERS },
+      { to: "/submit", label: "Submit a document" },
+      { to: "/queue", label: "Review queue", roles: REVIEWERS, showsQueueCount: true },
+      { to: "/submissions", label: "All submissions", submitterLabel: "My submissions" },
+      { to: "/reports", label: "Reports", roles: REVIEWERS },
     ],
   },
   {
     label: "Market",
     items: [
-      { to: "/pricing/check", label: "Pricing check", icon: BadgeDollarSign, roles: REVIEWERS },
-      { to: "/pricing/market", label: "Competitor pricing", icon: Landmark, roles: REVIEWERS },
+      { to: "/pricing/check", label: "Pricing check", roles: REVIEWERS },
+      { to: "/pricing/market", label: "Competitor pricing", roles: REVIEWERS },
     ],
   },
   {
     label: "Knowledge",
     items: [
-      { to: "/knowledge/regulations", label: "Regulations", icon: BookOpenText },
-      { to: "/knowledge/company-memory", label: "Company memory", icon: Building2 },
-      { to: "/knowledge/monitor", label: "Regulator monitor", icon: Radar },
+      { to: "/knowledge/regulations", label: "Regulations" },
+      { to: "/knowledge/company-memory", label: "Company memory" },
+      { to: "/knowledge/monitor", label: "Regulator monitor" },
     ],
   },
   {
     label: "Admin",
     items: [
-      { to: "/admin/audit-log", label: "Audit log", icon: ScrollText, roles: REVIEWERS },
-      { to: "/admin/users", label: "Users", icon: Users, roles: ADMINS },
-      { to: "/admin/settings", label: "Settings", icon: Settings, roles: ADMINS },
-      { to: "/admin/system", label: "System status", icon: Activity, roles: ADMINS },
+      { to: "/admin/audit-log", label: "Audit log", roles: REVIEWERS },
+      { to: "/admin/users", label: "Users", roles: ADMINS },
+      { to: "/admin/settings", label: "Settings", roles: ADMINS },
+      { to: "/admin/system", label: "System status", roles: ADMINS },
     ],
   },
 ];

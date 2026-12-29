@@ -15,19 +15,15 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const waiting = isReviewer ? (analytics.data?.pending ?? 0) : 0;
 
   return (
-    <div className="flex h-full flex-col bg-nav text-nav-ink">
-      <div className="flex h-14 shrink-0 items-center px-5">
-        <Brand onDark />
+    <div className="flex h-full flex-col border-r border-line bg-canvas text-ink">
+      <div className="flex h-14 shrink-0 items-center px-6">
+        <Brand />
       </div>
-      <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 pt-2 pb-4">
+      <nav aria-label="Main" className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-4">
         {navigationFor(user.role).map((group, index) => (
-          <div key={group.label ?? index} className={cn(index > 0 && "mt-5")}>
-            {group.label && (
-              <h2 className="px-2.5 pb-1.5 text-[0.6875rem] font-semibold tracking-wider text-nav-ink-2 uppercase">
-                {group.label}
-              </h2>
-            )}
-            <ul className="space-y-0.5">
+          <div key={group.label ?? index} className={cn(index > 0 && "mt-6")}>
+            {group.label && <h2 className="px-3 pb-1 text-13 text-ink-3">{group.label}</h2>}
+            <ul>
               {group.items.map((item) => (
                 <li key={item.to}>
                   <NavLink
@@ -36,17 +32,16 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                     onClick={onNavigate}
                     className={({ isActive }) =>
                       cn(
-                        "flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors focus-visible:outline-white",
+                        "flex h-8 items-center gap-2 border-l-2 px-3 text-sm transition-colors",
                         isActive
-                          ? "bg-nav-raised text-white"
-                          : "text-nav-ink-2 hover:bg-nav-raised/60 hover:text-white",
+                          ? "border-brand-600 bg-sunken font-semibold text-ink"
+                          : "border-transparent text-ink-2 hover:bg-sunken/60 hover:text-ink",
                       )
                     }
                   >
-                    <item.icon className="size-4 shrink-0" aria-hidden />
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
                     {item.showsQueueCount && waiting > 0 && (
-                      <span className="tabular rounded-full bg-brand-500 px-1.5 text-xs font-semibold text-white">
+                      <span className="tabular text-13 font-semibold text-ink">
                         {waiting}
                         <span className="sr-only"> waiting for review</span>
                       </span>
@@ -58,9 +53,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </nav>
-      <div className="shrink-0 border-t border-nav-line px-5 py-3">
-        <p className="truncate text-13 font-medium text-nav-ink">{user.company}</p>
-        <p className="text-xs text-nav-ink-2">Credit card compliance</p>
+      <div className="shrink-0 border-t border-line px-6 py-3">
+        <p className="truncate text-13 font-medium text-ink">{user.company}</p>
+        <p className="text-xs text-ink-3">Credit card compliance</p>
       </div>
     </div>
   );
