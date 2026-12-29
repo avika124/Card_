@@ -1,0 +1,76 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
+
+import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/feedback";
+import { Field, Input } from "@/components/ui/field";
+import { useAuth } from "@/lib/auth";
+
+import { AuthLayout } from "./AuthLayout";
+import { PasswordInput } from "./PasswordInput";
+
+export default function LoginPage() {
+  const { user, loading, signIn } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    document.title = "Sign in · ComplyLine";
+  }, []);
+
+  if (!loading && user) return <Navigate to="/" replace />;
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      await signIn(email.trim(), password);
+      const from = (location.state as { from?: string } | null)?.from;
+      navigate(from && from !== "/login" ? from : "/", { replace: true });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not sign in.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AuthLayout>
+      <h1 className="text-2xl font-semibold tracking-tight text-ink">Sign in</h1>
+      <p className="mt-1.5 text-sm text-ink-3">Use the email and password your administrator gave you.</p>
+      <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
+        {error && <Callout tone="danger">{error}</Callout>}
+        <Field label="Email">
+          <Input
+            type="email"
+            autoComplete="username"
+            autoFocus
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="you@company.com"
+            className="h-10"
+          />
+        </Field>
+        <Field label="Password">
+          <PasswordInput
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            className="h-10 pr-10"
+          />
+        </Field>
+        <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} disabled={!email || !password}>
+          Sign in
+        </Button>
+      </form>
+      <p className="mt-8 text-13 text-ink-3">Forgotten your password? Ask an administrator to reset it.</p>
+    </AuthLayout>
+  );
+}

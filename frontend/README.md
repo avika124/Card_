@@ -1,16 +1,55 @@
-# React + Vite
+# ComplyLine web app
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The single-page app people use: React 19 and TypeScript, built with Vite.
 
-Currently, two official plugins are available:
+## Run it
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+npm install
+cp .env.example .env   # VITE_API_URL points at the backend, e.g. http://localhost:8010/api
+npm run dev            # http://localhost:5173
+```
 
-## React Compiler
+The backend only accepts browser calls from the address in its `FRONTEND_ORIGIN` setting, so a copy of
+the app served from any other address (for example a Vercel preview link) cannot sign in.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Checks
 
-## Expanding the Oxlint configuration
+| Command | What it does |
+|---|---|
+| `npm run typecheck` | TypeScript, strict mode |
+| `npm run lint` | oxlint |
+| `npm test` | Vitest and Testing Library |
+| `npm run build` | Type-check, then the production build into `dist/` |
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+CI runs all four on every push.
+
+## How it is organised
+
+```
+src/
+├── app/             Routes (App.tsx), the page frame (AppShell, Sidebar), the menu (nav.ts),
+│                    access rules (ProtectedRoute)
+├── components/ui/   The design system. Every screen is built from these: Button, Field, Table,
+│                    Dialog, Tabs, Badge, Callout, EmptyState, StatTile, SegmentedBar…
+├── components/      Pieces shared by features, such as the status and severity chips
+├── features/        One folder per area. Each has an api.ts (its server calls) and its pages
+│   ├── auth/  dashboard/  submissions/  pricing/  knowledge/  reports/  admin/  notifications/
+├── lib/             api/client.ts (the only place that calls fetch), api/types.ts (the shapes the
+│                    backend returns), auth, formatting
+├── styles/index.css Design tokens (colours, type scale, radii, shadows) as Tailwind theme values
+└── test/            Test set-up and helpers (renderApp, mockApi)
+```
+
+## Conventions
+
+- **Server data** goes through TanStack Query hooks in each feature's `api.ts`. Pages do not call
+  `fetch` and do not keep copies of server data in state.
+- **Every screen handles four states:** loading (skeleton), empty (says what to do next), error (says
+  what happened, with a retry), and the data itself.
+- **Colour is never the only signal.** Status, severity and risk chips always carry an icon and a
+  label. Chart colours are checked for colour-blind separation before they are used.
+- **Styling** uses the tokens in `styles/index.css` through Tailwind classes; no one-off colours.
+- **Menu and access:** `app/nav.ts` lists each page and the roles that see it. The backend enforces the
+  same rules; hiding a menu item is a convenience, not the protection.
+- **Destructive actions** ask first (`ConfirmDialog`) and say what will be lost.

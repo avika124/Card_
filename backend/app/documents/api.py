@@ -96,7 +96,8 @@ def submission_status(submission_id: str, user: dict = Depends(get_current_user)
 @router.get("/submissions")
 def list_submissions(status: Optional[str] = None, mine: bool = False, user: dict = Depends(get_current_user)):
     submitted_by = user["id"] if (mine or user["role"] == "submitter") else None
-    return {"submissions": get_submissions(user["org_id"], status=status, submitted_by=submitted_by)}
+    rows = get_submissions(user["org_id"], status=status, submitted_by=submitted_by, with_text=False)
+    return {"submissions": results.with_result_summary(rows, user["org_id"])}
 
 
 @router.get("/submissions/{submission_id}")

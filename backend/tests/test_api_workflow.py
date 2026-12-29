@@ -294,3 +294,28 @@ def test_slack_test_is_admin_only_and_reports_when_not_configured(client, auth):
 def test_root_describes_the_api(client):
     body = client.get("/").json()
     assert body["name"] == "ComplyLine API" and body["docs"] == "/docs"
+
+
+def test_lists_carry_a_result_summary_and_leave_out_the_document_text(client, auth, submit, llm):
+    sid = submit(SUBMITTER, title="Summarised")
+    row = client.get("/api/submissions", headers=auth(COMPLIANCE)).json()["submissions"][0]
+    assert "document_text" not in row                           # lists stay small; the detail view has the text
+    assert row["finding_counts"] == {"high": 1, "medium": 1, "low": 1, "pass": 0}
+    assert row["overall_risk"] == "high" and row["conflict_count"] == 0
+
+    # Marking the high finding as a false positive lowers the risk shown in the list.
+    detail = client.get(f"/api/submissions/{sid}", headers=auth(COMPLIANCE)).json()
+    assert detail["submission"]["document_text"]
+    high = next(f for f in detail["findings"] if f["severity"] == "high")
+    client.post(f"/api/findings/{high['id']}/false-positive", headers=auth(COMPLIANCE))
+    row = client.get("/api/submissions", headers=auth(COMPLIANCE)).json()["submissions"][0]
+    assert row["finding_counts"]["high"] == 0 and row["overall_risk"] == "medium"
+
+    # A submission whose analysis failed has no risk level: it was never assessed.
+    llm.error = RuntimeError("model overloaded")
+    failed = client.post("/api/submissions", headers=auth(SUBMITTER),
+                         data={"title": "Failed", "text": "x", "regulations": "udaap", "run_conflict": "false"}).json()["id"]
+    from backend.tests.support import drain_jobs
+    drain_jobs()
+    rows = {s["id"]: s for s in client.get("/api/submissions", headers=auth(COMPLIANCE)).json()["submissions"]}
+    assert rows[failed]["status"] == "failed" and rows[failed]["overall_risk"] is None

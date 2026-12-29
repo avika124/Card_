@@ -1,0 +1,22 @@
+import type { Finding, FindingCounts, Priority, Severity, SubmissionSummary } from "@/lib/api/types";
+
+const URGENCY: Record<Priority, number> = { urgent: 0, high: 1, normal: 2 };
+
+/** Most urgent first; within the same urgency, the one that has waited longest. */
+export function byUrgency(a: SubmissionSummary, b: SubmissionSummary): number {
+  return (
+    (URGENCY[a.priority] ?? 2) - (URGENCY[b.priority] ?? 2) || a.submitted_at.localeCompare(b.submitted_at)
+  );
+}
+
+/** Open findings by severity, leaving out anything set aside as a false positive. */
+export function countOpen(findings: Finding[]): FindingCounts {
+  const counts: FindingCounts = { high: 0, medium: 0, low: 0, pass: 0 };
+  for (const finding of findings) if (!finding.is_false_positive) counts[finding.severity] += 1;
+  return counts;
+}
+
+/** The most serious open severity; "pass" when nothing is open. */
+export function riskOf(counts: FindingCounts): Severity {
+  return counts.high ? "high" : counts.medium ? "medium" : counts.low ? "low" : "pass";
+}

@@ -28,8 +28,19 @@ def create_submission(*, org_id: str, title: str, document_text: str, document_n
     return submission_id
 
 
-def get_submissions(org_id: str, status: Optional[str] = None, submitted_by: Optional[str] = None) -> list:
-    query = _SUBMISSION.where(submissions.c.org_id == org_id)
+_LIST_COLUMNS = [column for column in submissions.c if column.name != "document_text"]
+
+
+def get_submissions(org_id: str, status: Optional[str] = None, submitted_by: Optional[str] = None,
+                    with_text: bool = True) -> list:
+    """Submissions, newest first. Lists pass with_text=False: the document text can be
+    hundreds of kilobytes per row and no list shows it."""
+    query = _SUBMISSION if with_text else (
+        select(*_LIST_COLUMNS, organisations.c.name.label("company"), users.c.name.label("submitter_name"),
+               users.c.email.label("submitter_email"))
+        .join(organisations, organisations.c.id == submissions.c.org_id)
+        .join(users, users.c.id == submissions.c.submitted_by, isouter=True))
+    query = query.where(submissions.c.org_id == org_id)
     if status:
         query = query.where(submissions.c.status == status)
     if submitted_by:

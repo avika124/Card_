@@ -1,0 +1,188 @@
+import { Search, Upload, X } from "lucide-react";
+import { Switch as RadixSwitch } from "radix-ui";
+import { useId, useRef, useState, type ComponentProps, type DragEvent, type ReactNode } from "react";
+
+import { cn } from "@/lib/cn";
+
+import { Button } from "./button";
+import { Input } from "./field";
+
+interface SearchInputProps extends Omit<ComponentProps<"input">, "onChange" | "value" | "type"> {
+  value: string;
+  onChange: (value: string) => void;
+  /** Read out to screen-reader users, since a search box has no visible label. */
+  label: string;
+}
+
+export function SearchInput({ value, onChange, label, className, ...props }: SearchInputProps) {
+  return (
+    <div className={cn("relative", className)}>
+      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
+      <Input
+        type="search"
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="pl-9 [&::-webkit-search-cancel-button]:hidden"
+        {...props}
+      />
+      {value && (
+        <button
+          type="button"
+          aria-label="Clear search"
+          onClick={() => onChange("")}
+          className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-1 text-ink-3 hover:text-ink"
+        >
+          <X className="size-3.5" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+interface FilterTabsProps<T extends string> {
+  /** What is being filtered, for screen readers: "Filter by status". */
+  label: string;
+  value: T;
+  onChange: (value: T) => void;
+  options: { value: T; label: string; count?: number }[];
+  className?: string;
+}
+
+/** A row of mutually exclusive filters, each with how many items it holds. */
+export function FilterTabs<T extends string>({ label, value, onChange, options, className }: FilterTabsProps<T>) {
+  return (
+    <div role="group" aria-label={label} className={cn("flex flex-wrap gap-1.5", className)}>
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              "inline-flex h-8 items-center gap-2 rounded-full border px-3 text-13 font-medium transition-colors",
+              active
+                ? "border-brand-600 bg-brand-600 text-white"
+                : "border-line-strong bg-surface text-ink-2 hover:bg-neutral-50 hover:text-ink",
+            )}
+          >
+            {option.label}
+            {option.count !== undefined && (
+              <span className={cn("tabular text-xs", active ? "text-brand-100" : "text-ink-3")}>{option.count}</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+interface SwitchProps {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  label: ReactNode;
+  description?: ReactNode;
+  disabled?: boolean;
+}
+
+export function Switch({ checked, onCheckedChange, label, description, disabled }: SwitchProps) {
+  const id = useId();
+  return (
+    <div className="flex items-start gap-3">
+      <RadixSwitch.Root
+        id={id}
+        checked={checked}
+        onCheckedChange={onCheckedChange}
+        disabled={disabled}
+        aria-describedby={description ? `${id}-description` : undefined}
+        className="mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-neutral-200 transition-colors data-[state=checked]:bg-brand-600 disabled:opacity-50"
+      >
+        <RadixSwitch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-white shadow-sm transition-transform data-[state=checked]:translate-x-[18px]" />
+      </RadixSwitch.Root>
+      <div className="min-w-0">
+        <label htmlFor={id} className="text-sm font-medium text-ink">
+          {label}
+        </label>
+        {description && (
+          <p id={`${id}-description`} className="mt-0.5 text-13 text-ink-3">
+            {description}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface FileDropProps {
+  file: File | null;
+  onChange: (file: File | null) => void;
+  /** File extensions accepted, e.g. ".pdf,.docx,.txt". */
+  accept: string;
+  /** Shown under the prompt: "PDF, Word or text, up to 10 MB". */
+  hint: string;
+  label?: string;
+}
+
+/** Choose a file by clicking or by dropping it on the box. */
+export function FileDrop({ file, onChange, accept, hint, label = "Document file" }: FileDropProps) {
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const allowed = accept.split(",").map((extension) => extension.trim().toLowerCase());
+
+  function onDrop(event: DragEvent) {
+    event.preventDefault();
+    setOver(false);
+    const dropped = event.dataTransfer.files[0];
+    if (dropped && allowed.some((extension) => dropped.name.toLowerCase().endsWith(extension))) onChange(dropped);
+  }
+
+  if (file) {
+    return (
+      <div className="flex items-center gap-3 rounded-lg border border-line bg-neutral-50 px-4 py-3">
+        <Upload className="size-4 shrink-0 text-ink-3" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium text-ink">{file.name}</p>
+          <p className="text-13 text-ink-3">{Math.max(1, Math.round(file.size / 1024)).toLocaleString()} KB</p>
+        </div>
+        <Button variant="ghost" size="sm" onClick={() => onChange(null)}>
+          Remove
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      onDragOver={(event) => {
+        event.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={onDrop}
+      className={cn(
+        "flex flex-col items-center rounded-lg border border-dashed px-6 py-8 text-center transition-colors",
+        over ? "border-brand-500 bg-brand-50" : "border-line-strong bg-neutral-50",
+      )}
+    >
+      <Upload className="size-5 text-ink-3" aria-hidden />
+      <p className="mt-3 text-sm text-ink-2">
+        Drop a file here, or{" "}
+        <button type="button" className="rounded-sm font-medium text-brand-600 hover:text-brand-700 hover:underline" onClick={() => input.current?.click()}>
+          choose a file
+        </button>
+      </p>
+      <p className="mt-1 text-13 text-ink-3">{hint}</p>
+      <input
+        ref={input}
+        type="file"
+        accept={accept}
+        aria-label={label}
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(event) => onChange(event.target.files?.[0] ?? null)}
+      />
+    </div>
+  );
+}

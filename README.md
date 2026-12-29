@@ -2,7 +2,7 @@
 
 A compliance platform for credit card teams: AI-assisted document analysis, review workflow, company memory conflict detection, pricing analysis, regulatory change monitoring, analytics, and an audit trail.
 
-Backend: FastAPI (Python) with Postgres and a background worker. Frontend: React + Vite single-page app.
+Backend: FastAPI (Python) with Postgres and a background worker. Frontend: React + TypeScript single-page app (Vite).
 
 Results are decision support for qualified compliance staff, not legal advice. Every finding needs human sign-off.
 
@@ -44,7 +44,7 @@ With no `DATABASE_URL` set, the backend keeps its data in a SQLite file (`data/c
 background jobs inside the API process, so this one command is the whole backend. To run the same layout
 as production (Postgres, API and a separate worker) use `docker compose up --build`.
 
-### 2. Frontend (React + Vite)
+### 2. Frontend (React + TypeScript)
 
 ```bash
 cd frontend
@@ -54,6 +54,9 @@ npm run dev
 ```
 
 Open http://localhost:5173
+
+The checks CI runs on the frontend: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
+See [frontend/README.md](frontend/README.md) for how the frontend is organised.
 
 **Accounts**
 
@@ -92,8 +95,13 @@ password (`password123`) never opens an account: an administrator has to reset t
 
 ```
 .
-├── frontend/                     # React + Vite single-page app
-│   └── src/{pages,components,context,api}
+├── frontend/                     # React + TypeScript single-page app
+│   └── src/
+│       ├── app/                  # Routes, the page frame (side menu, top bar), access rules
+│       ├── components/ui/        # Design system: buttons, fields, tables, dialogs, charts
+│       ├── features/             # One folder per area: submissions, pricing, knowledge, admin…
+│       ├── lib/                  # API client and types, sign-in state, formatting
+│       └── styles/index.css      # Design tokens: colours, type scale, spacing
 ├── backend/
 │   ├── app/
 │   │   ├── main.py               # App entry point: start-up, middleware, routes
@@ -113,7 +121,7 @@ password (`password123`) never opens an account: an administrator has to reset t
 ├── Dockerfile                    # One image for the API and the worker
 ├── render.yaml                   # Render: API, worker and Postgres
 ├── docker-compose.yml            # The same layout locally
-└── .github/workflows/ci.yml      # Lint, tests on SQLite and Postgres, frontend build, image build
+└── .github/workflows/ci.yml      # Backend lint and tests (SQLite, Postgres); frontend checks; image build
 ```
 
 Each area under `backend/app/` keeps its own routes (`api.py`), storage (`repo.py`) and, where it has any,

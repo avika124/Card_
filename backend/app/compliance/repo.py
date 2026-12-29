@@ -50,6 +50,50 @@ def overall_risk(found: list) -> str:
     return next((level for level in SEVERITY_ORDER if level in levels), "pass")
 
 
+def result_summaries(org_id: str) -> dict:
+    """Per submission: open findings by severity, open conflicts and the overall risk.
+    "Open" leaves out anything a reviewer marked as a false positive."""
+    mine = submissions.c.org_id == org_id
+    with tx() as conn:
+        by_severity = conn.execute(
+            select(findings.c.submission_id, findings.c.severity, func.count())
+            .join(submissions, submissions.c.id == findings.c.submission_id)
+            .where(mine, findings.c.is_false_positive.is_(False))
+            .group_by(findings.c.submission_id, findings.c.severity)).all()
+        conflict_counts = dict(conn.execute(
+            select(conflicts.c.submission_id, func.count())
+            .join(submissions, submissions.c.id == conflicts.c.submission_id)
+            .where(mine, conflicts.c.is_false_positive.is_(False))
+            .group_by(conflicts.c.submission_id)).all())
+    counts: dict = {}
+    for submission_id, severity, number in by_severity:
+        counts.setdefault(submission_id, {})[severity] = number
+    out = {}
+    for submission_id in set(counts) | set(conflict_counts):
+        found = counts.get(submission_id, {})
+        out[submission_id] = {
+            "finding_counts": {level: found.get(level, 0) for level in (*SEVERITY_ORDER, "pass")},
+            "conflict_count": conflict_counts.get(submission_id, 0),
+            "overall_risk": next((level for level in SEVERITY_ORDER if found.get(level)), "pass"),
+        }
+    return out
+
+
+_NO_RESULTS = {"finding_counts": {"high": 0, "medium": 0, "low": 0, "pass": 0}, "conflict_count": 0}
+
+
+def with_result_summary(rows: list, org_id: str) -> list:
+    """Add the result summary to each submission row. A submission that has not been
+    analysed (still running, or failed) has no overall risk."""
+    summaries = result_summaries(org_id)
+    for row in rows:
+        analysed = row["status"] not in ("analyzing", "failed")
+        row.update(summaries.get(row["id"]) or {**_NO_RESULTS, "overall_risk": "pass" if analysed else None})
+        if not analysed:
+            row["overall_risk"] = None
+    return rows
+
+
 def mark_false_positive(item_id: str, kind: str, reviewer_id: str, org_id: str) -> bool:
     """Flag a finding or a conflict. Only rows of the reviewer's organisation are
     touched; returns False when there is no such row."""
