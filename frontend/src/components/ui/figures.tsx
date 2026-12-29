@@ -5,12 +5,10 @@
  * counted in text beside it); text uses text colours, never the data colour; bars
  * are thin with a 2px gap between touching parts.
  */
-import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
 
 import { cn } from "@/lib/cn";
-import { formatCompact, formatNumber } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
 
 import { Tooltip } from "./menu";
 
@@ -24,40 +22,6 @@ const FILL: Record<FigureTone, string> = {
   neutral: "bg-neutral-500",
   brand: "bg-brand-500",
 };
-
-interface StatTileProps {
-  label: string;
-  value: number | string;
-  /** A line of context under the number. */
-  note?: ReactNode;
-  icon?: LucideIcon;
-  /** Makes the whole tile a link to where the number comes from. */
-  to?: string;
-  className?: string;
-}
-
-export function StatTile({ label, value, note, icon: Icon, to, className }: StatTileProps) {
-  const body = (
-    <>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-13 font-medium text-ink-3">{label}</span>
-        {Icon && <Icon className="size-4 text-ink-disabled" aria-hidden />}
-      </div>
-      <div className="mt-2 text-2xl font-semibold tracking-tight text-ink">
-        {typeof value === "number" ? formatCompact(value) : value}
-      </div>
-      {note && <div className="mt-1 text-13 text-ink-3">{note}</div>}
-    </>
-  );
-  const classes = cn("block rounded-md border border-line bg-surface p-4", className);
-  return to ? (
-    <Link to={to} className={cn(classes, "transition-colors hover:border-line-strong hover:bg-neutral-50")}>
-      {body}
-    </Link>
-  ) : (
-    <div className={classes}>{body}</div>
-  );
-}
 
 export interface Part {
   key: string;
@@ -81,21 +45,21 @@ export function SegmentedBar({ label, parts, className }: SegmentedBarProps) {
   const summary = shown.map((part) => `${part.label} ${part.value} (${share(part.value)}%)`).join(", ");
   return (
     <div className={className}>
-      <div className="flex h-2 gap-0.5" role="img" aria-label={`${label}: ${summary || "no data"}`}>
-        {shown.length === 0 && <div className="h-full flex-1 rounded-full bg-neutral-100" />}
+      <div className="flex h-2.5 gap-0.5" role="img" aria-label={`${label}: ${summary || "no data"}`}>
+        {shown.length === 0 && <div className="h-full flex-1 bg-neutral-100" />}
         {shown.map((part) => (
           <Tooltip key={part.key} label={`${part.label}: ${formatNumber(part.value)} (${share(part.value)}%)`}>
             <div
-              className={cn("h-full min-w-1.5 rounded-full", FILL[part.tone])}
+              className={cn("h-full min-w-1.5", FILL[part.tone])}
               style={{ flexGrow: part.value, flexBasis: 0 }}
             />
           </Tooltip>
         ))}
       </div>
-      <ul className="mt-4 space-y-2">
+      <ul className="mt-4">
         {parts.map((part) => (
-          <li key={part.key} className="flex items-center gap-2.5 text-sm">
-            <span className={cn("size-2.5 shrink-0 rounded-full", FILL[part.tone])} aria-hidden />
+          <li key={part.key} className="flex items-baseline gap-2.5 border-b border-line py-2 text-sm">
+            <span className={cn("size-2 shrink-0", FILL[part.tone])} aria-hidden />
             <span className="min-w-0 flex-1 truncate text-ink-2">{part.label}</span>
             <span className="tabular font-medium text-ink">{formatNumber(part.value)}</span>
             <span className="tabular w-10 text-right text-13 text-ink-3">{share(part.value)}%</span>

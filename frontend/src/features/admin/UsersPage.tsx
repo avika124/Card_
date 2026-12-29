@@ -1,14 +1,13 @@
-import { Ellipsis, KeyRound, UserCheck, UserPlus, UserX } from "lucide-react";
+import { Ellipsis } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import { TabIntro } from "@/app/SectionTabs";
+
 import { PasswordInput } from "@/features/auth/PasswordInput";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { Callout, ErrorState, SkeletonRows } from "@/components/ui/feedback";
 import { Field, Input, Select } from "@/components/ui/field";
-import { Avatar, Page, PageHeader } from "@/components/ui/layout";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Table, Td, Th, THead, Tr } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
@@ -204,18 +203,18 @@ export default function UsersPage() {
   }
 
   return (
-    <Page>
-      <PageHeader
-        title="Users"
-        description="Who can sign in to your organisation, and what they can do."
+    <>
+      <TabIntro
         actions={
           <Button variant="primary" onClick={() => setAdding(true)}>
-            <UserPlus />
             Add a user
           </Button>
         }
-      />
-      <Card>
+      >
+        Who can sign in to your organisation, and what they can do. Submitters send documents and see their own; reviewers
+        in Compliance and Legal decide on every submission; administrators also manage people and settings.
+      </TabIntro>
+      <div className="border-t border-ink">
         {users.isPending ? (
           <SkeletonRows />
         ) : users.isError ? (
@@ -239,16 +238,11 @@ export default function UsersPage() {
               {users.data.map((user) => (
                 <Tr key={user.id}>
                   <Td>
-                    <div className="flex items-center gap-3">
-                      <Avatar name={user.name} className={user.is_active ? undefined : "bg-neutral-100 text-neutral-500"} />
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-ink">
-                          {user.name}
-                          {user.id === me.id && <span className="ml-1.5 font-normal text-ink-3">(you)</span>}
-                        </p>
-                        <p className="truncate text-13 text-ink-3">{user.email}</p>
-                      </div>
-                    </div>
+                    <p className={user.is_active ? "truncate font-medium text-ink" : "truncate font-medium text-ink-3"}>
+                      {user.name}
+                      {user.id === me.id && <span className="ml-1.5 font-normal text-ink-3">(you)</span>}
+                    </p>
+                    <p className="truncate text-13 text-ink-3">{user.email}</p>
                   </Td>
                   <Td className="whitespace-nowrap">{ROLE_LABEL[user.role] ?? user.role}</Td>
                   <Td className="hidden @4xl:table-cell">{user.department || <span className="text-ink-3">—</span>}</Td>
@@ -263,14 +257,14 @@ export default function UsersPage() {
                   </Td>
                   <Td>
                     {!user.is_active ? (
-                      <Badge>Deactivated</Badge>
+                      <span className="text-ink-3">Deactivated</span>
                     ) : user.must_change_password ? (
-                      <Badge tone="warning">Must set a password</Badge>
+                      <span className="font-medium text-warning-700">Must set a password</span>
                     ) : (
-                      <Badge tone="success">Active</Badge>
+                      "Active"
                     )}
                   </Td>
-                  <Td>
+                  <Td className="align-middle">
                     <Menu>
                       <MenuTrigger asChild>
                         <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${user.name}`}>
@@ -278,15 +272,15 @@ export default function UsersPage() {
                         </Button>
                       </MenuTrigger>
                       <MenuContent>
-                        <MenuItem icon={KeyRound} onSelect={() => setResetting(user)}>
+                        <MenuItem onSelect={() => setResetting(user)}>
                           Reset password
                         </MenuItem>
                         {user.is_active ? (
-                          <MenuItem icon={UserX} destructive disabled={user.id === me.id} onSelect={() => setDeactivating(user)}>
+                          <MenuItem destructive disabled={user.id === me.id} onSelect={() => setDeactivating(user)}>
                             Deactivate
                           </MenuItem>
                         ) : (
-                          <MenuItem icon={UserCheck} onSelect={() => changeActive(user, true)}>
+                          <MenuItem onSelect={() => changeActive(user, true)}>
                             Reactivate
                           </MenuItem>
                         )}
@@ -298,7 +292,7 @@ export default function UsersPage() {
             </tbody>
           </Table>
         )}
-      </Card>
+      </div>
 
       <AddUserDialog open={adding} onClose={() => setAdding(false)} />
       <ResetPasswordDialog user={resetting} onClose={() => setResetting(null)} />
@@ -312,6 +306,6 @@ export default function UsersPage() {
         loading={setActive.isPending}
         onConfirm={() => deactivating && changeActive(deactivating, false)}
       />
-    </Page>
+    </>
   );
 }

@@ -20,3 +20,10 @@ export function countOpen(findings: Finding[]): FindingCounts {
 export function riskOf(counts: FindingCounts): Severity {
   return counts.high ? "high" : counts.medium ? "medium" : counts.low ? "low" : "pass";
 }
+
+/** "2 high, 1 medium": the open findings of a document, in words. */
+export function findingCountsText(counts: FindingCounts | undefined): string {
+  if (!counts) return "";
+  const levels = (["high", "medium", "low"] as const).filter((level) => counts[level] > 0);
+  return levels.map((level) => `${counts[level]} ${level}`).join(", ");
+}

@@ -5,8 +5,8 @@ export interface NavItem {
   label: string;
   /** Who sees it. Everyone, when left out. */
   roles?: readonly Role[];
-  /** A different label for people who only submit ("My submissions"). */
-  submitterLabel?: string;
+  /** A different label for some roles: a submitter's list is "My submissions". */
+  labelFor?: Partial<Record<Role, string>>;
   /** Shows the number of documents waiting for review beside the label. */
   showsQueueCount?: boolean;
 }
@@ -17,7 +17,6 @@ export interface NavGroup {
 }
 
 const REVIEWERS = ["compliance", "legal", "admin"] as const;
-const ADMINS = ["admin"] as const;
 
 export const NAVIGATION: NavGroup[] = [
   { label: null, items: [{ to: "/", label: "Dashboard" }] },
@@ -26,7 +25,7 @@ export const NAVIGATION: NavGroup[] = [
     items: [
       { to: "/submit", label: "Submit a document" },
       { to: "/queue", label: "Review queue", roles: REVIEWERS, showsQueueCount: true },
-      { to: "/submissions", label: "All submissions", submitterLabel: "My submissions" },
+      { to: "/submissions", label: "All submissions", labelFor: { submitter: "My submissions" } },
       { to: "/reports", label: "Reports", roles: REVIEWERS },
     ],
   },
@@ -38,20 +37,11 @@ export const NAVIGATION: NavGroup[] = [
     ],
   },
   {
-    label: "Knowledge",
+    label: "Reference",
     items: [
-      { to: "/knowledge/regulations", label: "Regulations" },
-      { to: "/knowledge/company-memory", label: "Company memory" },
-      { to: "/knowledge/monitor", label: "Regulator monitor" },
-    ],
-  },
-  {
-    label: "Admin",
-    items: [
-      { to: "/admin/audit-log", label: "Audit log", roles: REVIEWERS },
-      { to: "/admin/users", label: "Users", roles: ADMINS },
-      { to: "/admin/settings", label: "Settings", roles: ADMINS },
-      { to: "/admin/system", label: "System status", roles: ADMINS },
+      { to: "/library", label: "Library" },
+      // Reviewers who are not administrators see one page of Settings: the audit log.
+      { to: "/settings", label: "Settings", roles: REVIEWERS, labelFor: { compliance: "Audit log", legal: "Audit log" } },
     ],
   },
 ];
@@ -62,8 +52,33 @@ export function navigationFor(role: Role): NavGroup[] {
     label: group.label,
     items: group.items
       .filter((item) => !item.roles || item.roles.includes(role))
-      .map((item) => (role === "submitter" && item.submitterLabel ? { ...item, label: item.submitterLabel } : item)),
+      .map((item) => (item.labelFor?.[role] ? { ...item, label: item.labelFor[role] } : item)),
   })).filter((group) => group.items.length > 0);
+}
+
+export interface PageTab {
+  to: string;
+  label: string;
+  roles?: readonly Role[];
+}
+
+/** The pages inside Library. */
+export const LIBRARY_TABS: PageTab[] = [
+  { to: "/library/regulations", label: "Regulations" },
+  { to: "/library/company-memory", label: "Company memory" },
+  { to: "/library/monitor", label: "Regulator monitor" },
+];
+
+/** The pages inside Settings. */
+export const SETTINGS_TABS: PageTab[] = [
+  { to: "/settings/people", label: "People", roles: ["admin"] },
+  { to: "/settings/organisation", label: "Organisation", roles: ["admin"] },
+  { to: "/settings/system", label: "System status", roles: ["admin"] },
+  { to: "/settings/audit-log", label: "Audit log", roles: REVIEWERS },
+];
+
+export function tabsFor(tabs: PageTab[], role: Role): PageTab[] {
+  return tabs.filter((tab) => !tab.roles || tab.roles.includes(role));
 }
 
 /** "Review / Review queue" for the page at this path, for the top bar. */

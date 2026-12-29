@@ -1,14 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { FileSearch } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { RiskText, StatusText } from "@/components/status";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { FilterTabs } from "@/components/ui/controls";
 import { Callout, EmptyState, ErrorState, PageLoading } from "@/components/ui/feedback";
 import { Page, PageHeader } from "@/components/ui/layout";
+import { SectionHeader, textLink as link } from "@/components/ui/section";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api/client";
@@ -24,7 +23,6 @@ import { ConflictsList, FindingsList } from "./Findings";
 import { locateQuotes } from "./locate";
 import { countOpen, riskOf } from "./logic";
 
-const link = "font-medium text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-brand-700";
 
 function Analyzing({ submission }: { submission: Submission }) {
   const queryClient = useQueryClient();
@@ -48,26 +46,26 @@ function Analyzing({ submission }: { submission: Submission }) {
   const elapsed = Number.isFinite(started) ? Math.max(0, Math.round((now - started) / 1000)) : 0;
 
   return (
-    <Card>
-      <div className="flex flex-col items-center px-6 py-14 text-center" role="status">
-        <Spinner className="size-8 text-ink-2" />
-        <h2 className="mt-5 font-serif text-xl font-semibold text-ink">Analysing the document</h2>
-        <p className="mt-1 max-w-md text-sm text-ink-3">
+    <div className="max-w-xl border-t border-ink pt-6" role="status">
+        <h2 className="flex items-center gap-3 font-serif text-xl font-semibold text-ink">
+          <Spinner className="size-5 text-ink-2" />
+          Analysing the document
+        </h2>
+        <p className="mt-2 text-sm text-ink-2">
           Checking it against {submission.regulations.length}{" "}
           {submission.regulations.length === 1 ? "regulation" : "regulations"}
           {submission.run_conflict ? " and earlier company communications" : ""}. This usually takes one to two minutes.
         </p>
         <p className="tabular mt-4 text-sm font-medium text-ink-2">{formatDuration(elapsed)} so far</p>
-        <p className="mt-4 text-13 text-ink-3">
+        <p className="mt-4 text-sm text-ink-2">
           You can leave this page. The results will be here when you come back, and you will get a notification.
         </p>
         {elapsed > 300 && (
-          <Callout tone="warning" className="mt-6 max-w-md text-left" title="This is taking longer than usual">
+          <Callout tone="warning" className="mt-6" title="This is taking longer than usual">
             Long documents can take several minutes. If it does not finish, an administrator can check System status.
           </Callout>
         )}
-      </div>
-    </Card>
+    </div>
   );
 }
 
@@ -85,15 +83,6 @@ function Failed({ submission }: { submission: Submission }) {
       <p>{submission.analysis_error || "The analysis failed."}</p>
       <p className="mt-1">Nothing was assessed, so this document has no findings. Submit it again to retry.</p>
     </Callout>
-  );
-}
-
-function SectionHeading({ id, title, note }: { id?: string; title: string; note?: ReactNode }) {
-  return (
-    <div id={id} className="mt-10 flex scroll-mt-20 items-baseline justify-between gap-4 border-b border-ink pb-2 first:mt-0">
-      <h2 className="font-serif text-lg font-semibold text-ink">{title}</h2>
-      {note && <p className="text-13 text-ink-3">{note}</p>}
-    </div>
   );
 }
 
@@ -210,7 +199,7 @@ function Results({ data }: { data: SubmissionDetail }) {
             )}
           </p>
 
-          <SectionHeading title="Findings" note={issues > 0 ? "Most serious first" : undefined} />
+          <SectionHeader title="Findings" actions={issues > 0 ? <span className="text-ink-3">Most serious first</span> : undefined} />
           <FindingsList
             submissionId={submission.id}
             findings={findings}
@@ -223,7 +212,7 @@ function Results({ data }: { data: SubmissionDetail }) {
 
           {conflicts.length > 0 && (
             <>
-              <SectionHeading title="Contradictions with earlier communications" />
+              <SectionHeader className="mt-10" title="Contradictions with earlier communications" />
               <ConflictsList
                 submissionId={submission.id}
                 conflicts={conflicts}
@@ -235,7 +224,7 @@ function Results({ data }: { data: SubmissionDetail }) {
             </>
           )}
 
-          <SectionHeading id="decision" title={isReviewer && !decided ? "Your decision" : "Decision"} />
+          <SectionHeader className="mt-10" id="decision" title={isReviewer && !decided ? "Your decision" : "Decision"} />
           <div className="px-4 pt-4">
             {isReviewer ? (
               <DecisionPanel submissionId={submission.id} status={submission.status} openHigh={counts.high} latest={latest} />
@@ -256,7 +245,7 @@ function Results({ data }: { data: SubmissionDetail }) {
 
           {earlier.length > 0 && (
             <>
-              <SectionHeading title={isReviewer && !decided ? "History" : "Earlier decisions"} />
+              <SectionHeader className="mt-10" title={isReviewer && !decided ? "History" : "Earlier decisions"} />
               <ol>
                 {earlier.map((review) => (
                   <li key={review.id} className="border-b border-line px-4 py-3">
@@ -319,7 +308,6 @@ export default function SubmissionDetailPage() {
     const missing = detail.error instanceof ApiError && (detail.error.status === 404 || detail.error.status === 403);
     return missing ? (
       <EmptyState
-        icon={FileSearch}
         title="Submission not found"
         description="It may have been removed, or you may not have access to it."
         action={

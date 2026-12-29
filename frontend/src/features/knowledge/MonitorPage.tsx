@@ -1,13 +1,11 @@
-import { ExternalLink, Plus, Radar, RefreshCw } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
-import { Badge } from "@/components/ui/badge";
+import { TabIntro } from "@/app/SectionTabs";
+
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
 import { Callout, EmptyState, ErrorState, SkeletonRows } from "@/components/ui/feedback";
 import { Field, Input, Select } from "@/components/ui/field";
-import { Page, PageHeader } from "@/components/ui/layout";
 import { Table, Td, Th, THead, Tr } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import { useRegulations } from "@/features/submissions/api";
@@ -121,28 +119,25 @@ export default function MonitorPage() {
   const rows = watches.data ?? [];
 
   return (
-    <Page>
-      <PageHeader
-        title="Regulator monitor"
-        description="Pages on regulators' websites that are checked for changes once a day. When one changes, reviewers get a notification so the rule can be re-read."
+    <>
+      <TabIntro
         actions={
           isReviewer &&
           rows.length > 0 && (
             <>
-              <Button onClick={() => setAdding(true)}>
-                <Plus />
-                Add a page
-              </Button>
+              <Button onClick={() => setAdding(true)}>Add a page</Button>
               <Button variant="primary" loading={run.isPending} onClick={() => run.mutate(undefined, { onError: (error) => toast.error("The check could not be run", error.message) })}>
-                {!run.isPending && <RefreshCw />}
                 {run.isPending ? "Checking…" : "Check now"}
               </Button>
             </>
           )
         }
-      />
+      >
+        Pages on regulators&apos; websites that are checked for changes once a day. When one changes, reviewers get a
+        notification so the rule can be re-read.
+      </TabIntro>
 
-      <div className="space-y-6">
+      <div className="space-y-4">
         {run.isPending && (
           <Callout tone="info" title="Checking every page">
             This takes about a minute, because the pages are read one at a time. Please keep this page open.
@@ -150,28 +145,28 @@ export default function MonitorPage() {
         )}
         {run.data && !run.isPending && <RunResult run={run.data} />}
 
-        <Card>
-          {watches.isPending ? (
-            <SkeletonRows />
-          ) : watches.isError ? (
-            <ErrorState what="the watched pages" error={watches.error} onRetry={() => watches.refetch()} />
-          ) : rows.length === 0 ? (
-            <EmptyState
-              icon={Radar}
-              title="No pages are being watched"
-              description="Start with the standard set: the CFPB, Federal Reserve, FFIEC, FDIC, OCC and PCI pages that cover the regulations ComplyLine checks."
-              action={
-                isReviewer && (
-                  <>
-                    <Button variant="primary" loading={seed.isPending} onClick={() => seed.mutate(undefined, { onError: (error) => toast.error("Could not add the standard set", error.message) })}>
-                      Add the standard set
-                    </Button>
-                    <Button onClick={() => setAdding(true)}>Add a page</Button>
-                  </>
-                )
-              }
-            />
-          ) : (
+        {watches.isPending ? (
+          <SkeletonRows />
+        ) : watches.isError ? (
+          <ErrorState what="the watched pages" error={watches.error} onRetry={() => watches.refetch()} />
+        ) : rows.length === 0 ? (
+          <EmptyState
+            className="border-t border-ink"
+            title="No pages are being watched"
+            description="Start with the standard set: the CFPB, Federal Reserve, FFIEC, FDIC, OCC and PCI pages that cover the regulations ComplyLine checks."
+            action={
+              isReviewer && (
+                <>
+                  <Button variant="primary" loading={seed.isPending} onClick={() => seed.mutate(undefined, { onError: (error) => toast.error("Could not add the standard set", error.message) })}>
+                    Add the standard set
+                  </Button>
+                  <Button onClick={() => setAdding(true)}>Add a page</Button>
+                </>
+              )
+            }
+          />
+        ) : (
+          <div className="border-t border-ink">
             <Table>
               <caption className="sr-only">Watched regulator pages</caption>
               <THead>
@@ -186,15 +181,12 @@ export default function MonitorPage() {
                   <Tr key={watch.id}>
                     <Td>
                       <p className="font-medium text-ink">{watch.source_name}</p>
-                      <a href={watch.source_url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-13 text-ink-3 hover:text-brand-600">
+                      <a href={watch.source_url} target="_blank" rel="noreferrer noopener" className="rounded-sm text-13 text-ink-3 underline decoration-line-strong underline-offset-4 hover:text-ink">
                         {host(watch.source_url)}
-                        <ExternalLink className="size-3" aria-hidden />
-                        <span className="sr-only">(opens in a new tab)</span>
+                        <span className="sr-only"> (opens in a new tab)</span>
                       </a>
                     </Td>
-                    <Td>
-                      <Badge>{regulations.data?.[watch.regulation]?.label ?? watch.regulation}</Badge>
-                    </Td>
+                    <Td>{regulations.data?.[watch.regulation]?.label ?? (watch.regulation === "general" ? "All regulations" : watch.regulation)}</Td>
                     <Td className="whitespace-nowrap">
                       {watch.last_checked ? (
                         <time dateTime={watch.last_checked} title={formatDateTime(watch.last_checked)}>
@@ -208,10 +200,10 @@ export default function MonitorPage() {
                 ))}
               </tbody>
             </Table>
-          )}
-        </Card>
+          </div>
+        )}
         {rows.length > 0 && (
-          <p className="text-13 text-ink-3">
+          <p className="max-w-3xl text-13 text-ink-3">
             A change means the page&apos;s text is different from the last check. It can be a new rule or only an edit to the
             page, so a person should read it before acting.
           </p>
@@ -219,6 +211,6 @@ export default function MonitorPage() {
       </div>
 
       <AddWatchDialog open={adding} onClose={() => setAdding(false)} regulations={regulations.data} />
-    </Page>
+    </>
   );
 }

@@ -1,22 +1,21 @@
-import { BookOpenText, Check, ExternalLink, Plus, Search, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
-import { Badge } from "@/components/ui/badge";
+import { TabIntro } from "@/app/SectionTabs";
+
 import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { FileDrop } from "@/components/ui/controls";
 import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { Callout, EmptyState, ErrorState, SkeletonRows } from "@/components/ui/feedback";
 import { Field, Input, Select } from "@/components/ui/field";
-import { StatTile } from "@/components/ui/figures";
-import { Page, PageHeader } from "@/components/ui/layout";
+import { Section, SectionBody, SectionHeader, textLink } from "@/components/ui/section";
 import { Table, Td, Th, THead, Tr } from "@/components/ui/table";
 import { Tab, TabPanel, Tabs, TabsList } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { useRegulations } from "@/features/submissions/api";
 import type { RegulationCatalog } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
-import { formatNumber, plural } from "@/lib/format";
+import { cn } from "@/lib/cn";
+import { plural } from "@/lib/format";
 
 import {
   useAddKnowledgeFile,
@@ -143,11 +142,11 @@ function TestSearch({ regulations }: { regulations: RegulationCatalog | undefine
   const search = useKnowledgeSearch();
   const [query, setQuery] = useState("");
   return (
-    <Card>
-      <CardHeader title="Test the library" description="Ask a question to see which passages the analysis would find." />
-      <CardBody>
+    <Section>
+      <SectionHeader title="Test the library" description="Ask a question to see which passages the analysis would find." />
+      <SectionBody>
         <form
-          className="flex flex-wrap gap-2"
+          className="flex max-w-2xl flex-wrap gap-2"
           onSubmit={(event) => {
             event.preventDefault();
             if (query.trim()) search.mutate(query.trim());
@@ -161,7 +160,6 @@ function TestSearch({ regulations }: { regulations: RegulationCatalog | undefine
             className="min-w-56 flex-1"
           />
           <Button type="submit" loading={search.isPending} disabled={!query.trim()}>
-            {!search.isPending && <Search />}
             Search
           </Button>
         </form>
@@ -169,21 +167,21 @@ function TestSearch({ regulations }: { regulations: RegulationCatalog | undefine
           {search.isError && <Callout tone="danger">{search.error.message}</Callout>}
           {search.data?.length === 0 && <p className="text-sm text-ink-3">No matching passages. Try other words, or add the source that covers this.</p>}
           {search.data && search.data.length > 0 && (
-            <ol className="space-y-3">
+            <ol className="border-t border-line">
               {search.data.map((hit, index) => (
-                <li key={index} className="rounded-md border border-line p-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium text-ink">{hit.source}</span>
-                    <Badge>{regulations?.[hit.regulation]?.label ?? hit.regulation}</Badge>
-                  </div>
-                  <p className="mt-1.5 line-clamp-4 text-sm text-ink-2">{hit.text}</p>
+                <li key={index} className="border-b border-line px-1 py-3">
+                  <p className="text-sm font-medium text-ink">
+                    {hit.source}
+                    <span className="font-normal text-ink-3"> · {regulations?.[hit.regulation]?.label ?? hit.regulation}</span>
+                  </p>
+                  <p className="mt-1 line-clamp-4 max-w-3xl font-serif text-base text-ink-2">{hit.text}</p>
                 </li>
               ))}
             </ol>
           )}
         </div>
-      </CardBody>
-    </Card>
+      </SectionBody>
+    </Section>
   );
 }
 
@@ -212,112 +210,112 @@ export default function RegulationsPage() {
     });
   }
 
+  const total = presets.data?.length ?? 0;
+
   return (
-    <Page>
-      <PageHeader
-        title="Regulations"
-        description="The regulatory texts the analysis quotes from. The more complete this library is, the more precisely a finding can cite its rule."
+    <>
+      <TabIntro
         actions={
           isReviewer && (
             <Button variant="primary" onClick={() => setAdding(true)}>
-              <Plus />
               Add a source
             </Button>
           )
         }
-      />
+      >
+        The regulatory texts the analysis quotes from. The more complete this is, the more precisely a finding can cite its
+        rule.
+        {sources.isSuccess && stats.isSuccess && presets.isSuccess && stats.data.total_chunks > 0 && (
+          <>
+            {" "}
+            It holds {plural(sources.data.length, "source")} in {plural(stats.data.total_chunks, "passage")}; {total - missing.length} of the{" "}
+            {total} official sources are loaded.
+          </>
+        )}
+      </TabIntro>
 
-      <div className="space-y-6">
+      <div className="space-y-10">
         {stats.isSuccess && stats.data.total_chunks === 0 && (
           <Callout tone="warning" title="The library is empty">
             The analysis still runs, but it cannot quote the regulations. {isReviewer ? "Load the official sources below to fix that." : "Ask a reviewer to load the official sources."}
           </Callout>
         )}
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-          <StatTile label="Sources" value={sources.data?.length ?? "—"} icon={BookOpenText} />
-          <StatTile label="Passages stored" value={stats.data ? formatNumber(stats.data.total_chunks) : "—"} note="A passage is a few paragraphs of one source" />
-          <StatTile label="Official sources loaded" value={presets.data ? `${presets.data.length - missing.length} of ${presets.data.length}` : "—"} className="col-span-2 lg:col-span-1" />
-        </div>
-
-        <Card>
-          <CardHeader title="Official sources" description="Regulator pages that can be loaded with one click. The text is copied as it is; no AI is involved." />
+        <Section>
+          <SectionHeader title="Official sources" description="Regulator pages that can be loaded with one click. The text is copied as it is; no AI is involved." />
           {presets.isPending || sources.isPending ? (
             <SkeletonRows rows={4} />
           ) : presets.isError ? (
             <ErrorState what="the official sources" error={presets.error} onRetry={() => presets.refetch()} />
           ) : (
-            <ul className="divide-y divide-line border-t border-line">
+            <ul className="mt-2 border-t border-line">
               {presets.data.map((preset) => (
-                <li key={preset.name} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+                <li key={preset.name} className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line px-1 py-3">
                   <div className="min-w-0 flex-1 basis-64">
                     <p className="text-sm font-medium text-ink">{preset.name}</p>
-                    <a href={preset.url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-13 text-ink-3 hover:text-brand-600">
-                      {host(preset.url)}
-                      <ExternalLink className="size-3" aria-hidden />
-                      <span className="sr-only">(opens in a new tab)</span>
-                    </a>
+                    <p className="text-13 text-ink-3">
+                      {regulations.data?.[preset.regulation]?.label ?? preset.regulation} ·{" "}
+                      <a href={preset.url} target="_blank" rel="noreferrer noopener" className="rounded-sm underline decoration-line-strong underline-offset-4 hover:text-ink">
+                        {host(preset.url)}
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </a>
+                    </p>
                   </div>
-                  <Badge>{regulations.data?.[preset.regulation]?.label ?? preset.regulation}</Badge>
                   {loaded.has(preset.name) ? (
-                    <Badge tone="success" icon={Check}>
-                      Loaded
-                    </Badge>
+                    <span className="text-sm font-medium text-success-700">Loaded</span>
                   ) : isReviewer ? (
                     <Button size="sm" onClick={() => load(preset.name)} loading={loading === preset.name} disabled={loading !== null && loading !== preset.name}>
                       Load
                     </Button>
                   ) : (
-                    <Badge>Not loaded</Badge>
+                    <span className="text-sm text-ink-3">Not loaded</span>
                   )}
                 </li>
               ))}
             </ul>
           )}
-        </Card>
+        </Section>
 
-        <Card>
-          <CardHeader title="Everything in the library" description="Official sources plus anything your organisation has added." />
+        <Section>
+          <SectionHeader title="Everything in the library" description="Official sources plus anything your organisation has added." />
           {sources.isPending ? (
             <SkeletonRows rows={3} />
           ) : sources.isError ? (
             <ErrorState what="the library" error={sources.error} onRetry={() => sources.refetch()} />
           ) : sources.data.length === 0 ? (
-            <EmptyState icon={BookOpenText} title="Nothing in the library yet" description="Load an official source above, or add your own." />
+            <EmptyState title="Nothing in the library yet" description="Load an official source above, or add your own." />
           ) : (
-            <div className="border-t border-line">
-              <Table>
-                <caption className="sr-only">Sources in the library</caption>
-                <THead>
-                  <tr>
-                    <Th>Source</Th>
-                    <Th>Kind</Th>
+            <Table>
+              <caption className="sr-only">Sources in the library</caption>
+              <THead>
+                <tr>
+                  <Th>Source</Th>
+                  <Th>Kind</Th>
+                  {isReviewer && (
+                    <Th className="w-20">
+                      <span className="sr-only">Remove</span>
+                    </Th>
+                  )}
+                </tr>
+              </THead>
+              <tbody>
+                {sources.data.map((name) => (
+                  <Tr key={name}>
+                    <Td className="font-medium text-ink">{name}</Td>
+                    <Td>{presetNames.has(name) ? "Official source" : "Added by your organisation"}</Td>
                     {isReviewer && (
-                      <Th className="w-12">
-                        <span className="sr-only">Remove</span>
-                      </Th>
+                      <Td className="text-right">
+                        <button type="button" className={cn(textLink, "text-13 text-danger-700 decoration-danger-200 hover:decoration-danger-700")} aria-label={`Remove ${name}`} onClick={() => setRemoving(name)}>
+                          Remove
+                        </button>
+                      </Td>
                     )}
-                  </tr>
-                </THead>
-                <tbody>
-                  {sources.data.map((name) => (
-                    <Tr key={name}>
-                      <Td className="font-medium text-ink">{name}</Td>
-                      <Td>{presetNames.has(name) ? "Official source" : "Added by your organisation"}</Td>
-                      {isReviewer && (
-                        <Td>
-                          <Button variant="danger-ghost" size="icon-sm" aria-label={`Remove ${name}`} onClick={() => setRemoving(name)}>
-                            <Trash2 />
-                          </Button>
-                        </Td>
-                      )}
-                    </Tr>
-                  ))}
-                </tbody>
-              </Table>
-            </div>
+                  </Tr>
+                ))}
+              </tbody>
+            </Table>
           )}
-        </Card>
+        </Section>
 
         <TestSearch regulations={regulations.data} />
       </div>
@@ -347,6 +345,6 @@ export default function RegulationsPage() {
           });
         }}
       />
-    </Page>
+    </>
   );
 }

@@ -9,9 +9,11 @@ import { REVIEWER_ROLES } from "@/lib/auth";
 import { AuthProvider } from "@/lib/AuthProvider";
 
 import { AppShell } from "./AppShell";
+import { LIBRARY_TABS, SETTINGS_TABS } from "./nav";
 import NotFound from "./NotFound";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { createQueryClient } from "./queryClient";
+import { FirstTab, SectionTabs } from "./SectionTabs";
 
 // Each page is loaded when it is first opened, so sign-in stays fast.
 const LoginPage = lazy(() => import("@/features/auth/LoginPage"));
@@ -55,25 +57,37 @@ export default function App() {
                   <Route path="reports" element={<ProtectedRoute roles={REVIEWER_ROLES}><ReportsPage /></ProtectedRoute>} />
                   <Route path="pricing/check" element={<ProtectedRoute roles={REVIEWER_ROLES}><PricingCheckPage /></ProtectedRoute>} />
                   <Route path="pricing/market" element={<ProtectedRoute roles={REVIEWER_ROLES}><MarketPage /></ProtectedRoute>} />
-                  <Route path="knowledge/regulations" element={<RegulationsPage />} />
-                  <Route path="knowledge/company-memory" element={<CompanyMemoryPage />} />
-                  <Route path="knowledge/monitor" element={<MonitorPage />} />
-                  <Route path="admin/audit-log" element={<ProtectedRoute roles={REVIEWER_ROLES}><AuditLogPage /></ProtectedRoute>} />
-                  <Route path="admin/users" element={<ProtectedRoute roles={ADMIN}><UsersPage /></ProtectedRoute>} />
-                  <Route path="admin/settings" element={<ProtectedRoute roles={ADMIN}><SettingsPage /></ProtectedRoute>} />
-                  <Route path="admin/system" element={<ProtectedRoute roles={ADMIN}><SystemPage /></ProtectedRoute>} />
+                  <Route path="library" element={<SectionTabs title="Library" tabs={LIBRARY_TABS} />}>
+                    <Route index element={<FirstTab tabs={LIBRARY_TABS} />} />
+                    <Route path="regulations" element={<RegulationsPage />} />
+                    <Route path="company-memory" element={<CompanyMemoryPage />} />
+                    <Route path="monitor" element={<MonitorPage />} />
+                  </Route>
+                  <Route path="settings" element={<ProtectedRoute roles={REVIEWER_ROLES}><SectionTabs title="Settings" tabs={SETTINGS_TABS} /></ProtectedRoute>}>
+                    <Route index element={<FirstTab tabs={SETTINGS_TABS} />} />
+                    <Route path="people" element={<ProtectedRoute roles={ADMIN}><UsersPage /></ProtectedRoute>} />
+                    <Route path="organisation" element={<ProtectedRoute roles={ADMIN}><SettingsPage /></ProtectedRoute>} />
+                    <Route path="system" element={<ProtectedRoute roles={ADMIN}><SystemPage /></ProtectedRoute>} />
+                    <Route path="audit-log" element={<AuditLogPage />} />
+                  </Route>
 
-                  {/* Addresses from before the redesign keep working. */}
+                  {/* Earlier addresses keep working. */}
+                  <Route path="knowledge/regulations" element={<Navigate to="/library/regulations" replace />} />
+                  <Route path="knowledge/company-memory" element={<Navigate to="/library/company-memory" replace />} />
+                  <Route path="knowledge/monitor" element={<Navigate to="/library/monitor" replace />} />
+                  <Route path="admin/audit-log" element={<Navigate to="/settings/audit-log" replace />} />
+                  <Route path="admin/users" element={<Navigate to="/settings/people" replace />} />
+                  <Route path="admin/settings" element={<Navigate to="/settings/organisation" replace />} />
+                  <Route path="admin/system" element={<Navigate to="/settings/system" replace />} />
                   <Route path="my-submissions" element={<Navigate to="/submissions" replace />} />
                   <Route path="review-queue" element={<Navigate to="/queue" replace />} />
                   <Route path="all-reviews" element={<Navigate to="/submissions?status=decided" replace />} />
-                  <Route path="company-memory" element={<Navigate to="/knowledge/company-memory" replace />} />
-                  <Route path="train-regulations" element={<Navigate to="/knowledge/regulations" replace />} />
-                  <Route path="reg-monitor" element={<Navigate to="/knowledge/monitor" replace />} />
+                  <Route path="company-memory" element={<Navigate to="/library/company-memory" replace />} />
+                  <Route path="train-regulations" element={<Navigate to="/library/regulations" replace />} />
+                  <Route path="reg-monitor" element={<Navigate to="/library/monitor" replace />} />
                   <Route path="revenue" element={<Navigate to="/pricing/check" replace />} />
                   <Route path="analytics" element={<Navigate to="/reports" replace />} />
-                  <Route path="audit-log" element={<Navigate to="/admin/audit-log" replace />} />
-                  <Route path="settings" element={<Navigate to="/admin/settings" replace />} />
+                  <Route path="audit-log" element={<Navigate to="/settings/audit-log" replace />} />
                   <Route path="*" element={<NotFound />} />
                 </Route>
               </Routes>

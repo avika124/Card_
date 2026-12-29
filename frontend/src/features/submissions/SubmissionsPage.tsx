@@ -1,13 +1,12 @@
-import { Files, SearchX } from "lucide-react";
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { FilterTabs, SearchInput } from "@/components/ui/controls";
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/feedback";
 import { Checkbox } from "@/components/ui/field";
 import { Page, PageHeader } from "@/components/ui/layout";
+import { Toolbar } from "@/components/ui/section";
 import type { SubmissionStatus, SubmissionSummary } from "@/lib/api/types";
 import { useAuth, useUser } from "@/lib/auth";
 
@@ -78,66 +77,55 @@ export default function SubmissionsPage() {
 
   return (
     <Page>
-      <PageHeader
-        title={isReviewer ? "All submissions" : "My submissions"}
-        description={
-          isReviewer
-            ? "Every document submitted in your organisation, newest first."
-            : "The documents you have submitted, newest first."
-        }
-      />
-      <Card>
-        {!nothingYet && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
-            <FilterTabs
-              label="Filter by status"
-              value={filter}
-              onChange={(value) => update({ status: value === "all" ? null : value })}
-              options={filters.map((name) => ({ value: name, label: LABELS[name], count: count(name) }))}
+      <PageHeader title={isReviewer ? "All submissions" : "My submissions"} />
+      {!nothingYet && (
+        <Toolbar>
+          <FilterTabs
+            label="Filter by status"
+            value={filter}
+            onChange={(value) => update({ status: value === "all" ? null : value })}
+            options={filters.map((name) => ({ value: name, label: LABELS[name], count: count(name) }))}
+          />
+          <div className="flex w-full flex-wrap items-center gap-4 sm:w-auto">
+            {isReviewer && (
+              <label className="inline-flex items-center gap-2 text-13 text-ink-2">
+                <Checkbox checked={mineOnly} onChange={(event) => update({ mine: event.target.checked ? "1" : null })} />
+                Submitted by me
+              </label>
+            )}
+            <SearchInput
+              value={search}
+              onChange={(value) => update({ q: value || null })}
+              label="Search submissions"
+              placeholder="Search title, product or person"
+              className="min-w-56 flex-1 sm:w-72"
             />
-            <div className="flex w-full flex-wrap items-center gap-4 sm:w-auto">
-              {isReviewer && (
-                <label className="inline-flex items-center gap-2 text-13 text-ink-2">
-                  <Checkbox checked={mineOnly} onChange={(event) => update({ mine: event.target.checked ? "1" : null })} />
-                  Submitted by me
-                </label>
-              )}
-              <SearchInput
-                value={search}
-                onChange={(value) => update({ q: value || null })}
-                label="Search submissions"
-                placeholder="Search title, product or person"
-                className="min-w-56 flex-1 sm:w-72"
-              />
-            </div>
           </div>
-        )}
-        {submissions.isPending ? (
-          <SkeletonRows rows={6} />
-        ) : submissions.isError ? (
-          <ErrorState what="submissions" error={submissions.error} onRetry={() => submissions.refetch()} />
-        ) : nothingYet ? (
-          <EmptyState
-            icon={Files}
-            title="No submissions yet"
-            description="Submit a document to have it checked against the regulations you choose."
-            action={
-              <Button asChild variant="primary">
-                <Link to="/submit">Submit a document</Link>
-              </Button>
-            }
-          />
-        ) : shown.length === 0 ? (
-          <EmptyState
-            icon={SearchX}
-            title="Nothing matches these filters"
-            description="Try another status, or clear the search."
-            action={<Button onClick={() => setParams({}, { replace: true })}>Clear filters</Button>}
-          />
-        ) : (
-          <SubmissionsTable rows={shown} showSubmitter={isReviewer} caption={isReviewer ? "All submissions" : "My submissions"} />
-        )}
-      </Card>
+        </Toolbar>
+      )}
+      {submissions.isPending ? (
+        <SkeletonRows rows={6} />
+      ) : submissions.isError ? (
+        <ErrorState what="submissions" error={submissions.error} onRetry={() => submissions.refetch()} />
+      ) : nothingYet ? (
+        <EmptyState
+          title="No submissions yet"
+          description="Submit a document to have it checked against the regulations."
+          action={
+            <Button asChild variant="primary">
+              <Link to="/submit">Submit a document</Link>
+            </Button>
+          }
+        />
+      ) : shown.length === 0 ? (
+        <EmptyState
+          title="Nothing matches these filters"
+          description="Try another status, or clear the search."
+          action={<Button onClick={() => setParams({}, { replace: true })}>Clear filters</Button>}
+        />
+      ) : (
+        <SubmissionsTable rows={shown} showSubmitter={isReviewer} caption={isReviewer ? "All submissions" : "My submissions"} />
+      )}
     </Page>
   );
 }

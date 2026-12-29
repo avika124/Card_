@@ -13,8 +13,9 @@ export function useAuditLog() {
 
 const USERS = ["users"] as const;
 
-export function useUsers() {
+export function useUsers({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    enabled,
     queryKey: USERS,
     queryFn: ({ signal }) => api.get<{ users: User[] }>("/auth/users", signal),
     select: (data) => data.users,

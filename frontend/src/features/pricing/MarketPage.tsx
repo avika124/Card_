@@ -1,12 +1,11 @@
-import { ChevronDown, ExternalLink, Landmark, RefreshCw } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Fragment, useState } from "react";
 
-import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { FilterTabs } from "@/components/ui/controls";
 import { Callout, EmptyState, ErrorState, PageLoading } from "@/components/ui/feedback";
 import { Page, PageHeader } from "@/components/ui/layout";
+import { Section, SectionHeader, textLink } from "@/components/ui/section";
 import { Table, Td, Th, THead, Tr } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import type { MarketCard, MarketSnapshot, Tier } from "@/lib/api/types";
@@ -17,10 +16,10 @@ import { useMarket, useRefreshMarket } from "./api";
 
 const TIERS: Tier[] = ["no_fee", "mid_fee", "premium", "super_premium"];
 
-const READ: Record<MarketCard["status"], { label: string; tone: Tone }> = {
-  ok: { label: "Read in full", tone: "success" },
-  partial: { label: "Partly read", tone: "warning" },
-  failed: { label: "Not read", tone: "danger" },
+const READ: Record<MarketCard["status"], { label: string; ink: string }> = {
+  ok: { label: "Read in full", ink: "text-ink-2" },
+  partial: { label: "Partly read", ink: "font-medium text-warning-700" },
+  failed: { label: "Not read", ink: "font-medium text-danger-700" },
 };
 
 const percent = (value: number) => `${value.toFixed(2).replace(/\.?0+$/, "")}%`;
@@ -35,32 +34,39 @@ function Missing() {
   return <span className="text-ink-3">Not shown on page</span>;
 }
 
-function TierCards({ market }: { market: MarketSnapshot }) {
+/** Typical pricing for each tier of card, with where each figure came from. */
+function TierTable({ market }: { market: MarketSnapshot }) {
+  const origin = (text: string | undefined) => (text?.startsWith("live") ? `From ${text.replace(/^live \(|\)$/g, "")}` : "Built-in reference figure");
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {TIERS.map((tier) => {
-        const data = market.tiers[tier];
-        const from = market.source?.per_tier?.[tier];
-        const live = (text: string | undefined) => Boolean(text?.startsWith("live"));
-        return (
-          <Card key={tier} className="p-4">
-            <h3 className="text-sm font-semibold text-ink">{TIER_LABEL[tier]}</h3>
-            <dl className="mt-3 space-y-3">
-              <div>
-                <dt className="text-13 text-ink-3">Typical purchase APR</dt>
-                <dd className="mt-0.5 text-lg font-semibold tracking-tight text-ink">{range(data.purchase_apr_typical)}</dd>
-                <dd className="text-xs text-ink-3">{live(from?.purchase_apr) ? `From ${from!.purchase_apr.replace(/^live \(|\)$/g, "")}` : "Built-in reference figure"}</dd>
-              </div>
-              <div>
-                <dt className="text-13 text-ink-3">Typical flat cash back</dt>
-                <dd className="mt-0.5 text-lg font-semibold tracking-tight text-ink">{range(data.cash_back_typical)}</dd>
-                <dd className="text-xs text-ink-3">{live(from?.cash_back) ? `From ${from!.cash_back.replace(/^live \(|\)$/g, "")}` : "Built-in reference figure"}</dd>
-              </div>
-            </dl>
-          </Card>
-        );
-      })}
-    </div>
+    <Table>
+      <caption className="sr-only">Typical pricing by card tier</caption>
+      <THead>
+        <tr>
+          <Th>Card tier</Th>
+          <Th>Typical purchase APR</Th>
+          <Th>Typical flat cash back</Th>
+        </tr>
+      </THead>
+      <tbody>
+        {TIERS.map((tier) => {
+          const data = market.tiers[tier];
+          const from = market.source?.per_tier?.[tier];
+          return (
+            <Tr key={tier}>
+              <Td className="font-medium whitespace-nowrap text-ink">{TIER_LABEL[tier]}</Td>
+              <Td>
+                <span className="tabular block text-base font-medium whitespace-nowrap text-ink">{range(data.purchase_apr_typical)}</span>
+                <span className="block text-13 text-ink-3">{origin(from?.purchase_apr)}</span>
+              </Td>
+              <Td>
+                <span className="tabular block text-base font-medium whitespace-nowrap text-ink">{range(data.cash_back_typical)}</span>
+                <span className="block text-13 text-ink-3">{origin(from?.cash_back)}</span>
+              </Td>
+            </Tr>
+          );
+        })}
+      </tbody>
+    </Table>
   );
 }
 
@@ -72,7 +78,7 @@ function Evidence({ card }: { card: MarketCard }) {
   ];
   const found = quotes.filter((quote): quote is [string, string] => Boolean(quote[1]));
   return (
-    <div className="space-y-3 bg-neutral-50 px-5 py-4">
+    <div className="space-y-3 border-l-2 border-line-strong py-1 pl-4 mb-4 ml-1">
       {card.error && <p className="text-sm text-danger-700">{card.error}</p>}
       {found.length === 0 ? (
         <p className="text-sm text-ink-3">No wording was captured from this page.</p>
@@ -80,18 +86,16 @@ function Evidence({ card }: { card: MarketCard }) {
         <dl className="space-y-3">
           {found.map(([label, quote]) => (
             <div key={label}>
-              <dt className="text-xs font-medium tracking-wide text-ink-3 uppercase">{label}: wording on the page</dt>
-              <dd className="mt-0.5 text-sm text-ink-2">
+              <dt className="text-13 text-ink-3">{label}, as worded on the page</dt>
+              <dd className="mt-0.5 font-serif text-base text-ink-2">
                 <q>…{quote.trim()}…</q>
               </dd>
             </div>
           ))}
         </dl>
       )}
-      <a href={card.source_url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 text-13 font-medium text-brand-600 hover:underline">
-        Open the source page
-        <ExternalLink className="size-3.5" aria-hidden />
-        <span className="sr-only">(opens in a new tab)</span>
+      <a href={card.source_url} target="_blank" rel="noreferrer noopener" className={cn(textLink, "inline-block text-13")}>
+        Open the source page<span className="sr-only"> (opens in a new tab)</span>
       </a>
     </div>
   );
@@ -125,50 +129,53 @@ export default function MarketPage() {
     <Page>
       <PageHeader
         title="Competitor pricing"
-        description="Advertised rates and fees, read from issuers' public card pages once a day. These are the market figures the pricing check compares against."
         actions={
           <Button onClick={startRefresh} loading={busy}>
-            {!busy && <RefreshCw />}
             {data.refreshing ? "Reading pages…" : "Refresh now"}
           </Button>
         }
       />
 
-      <div className="space-y-6">
-        {data.refreshing && (
-          <Callout tone="info" title="Reading competitor pages">
-            This takes about a minute. The figures below update when it finishes.
-          </Callout>
-        )}
-        {source?.mode === "live" ? (
-          <p className="text-sm text-ink-2">
-            <Badge tone="success" className="mr-2 align-middle">
-              Live data
-            </Badge>
-            {source.cards_read} of {source.cards_configured} pages read {formatRelative(source.as_of)} ({formatDateTime(source.as_of)}).
+      <div className="space-y-10">
+        <div className="space-y-4">
+          <p className="max-w-3xl text-base text-ink-2">
+            Advertised rates and fees, read from issuers&apos; public card pages once a day. The pricing check compares offers
+            against these figures.{" "}
+            {source?.mode === "live" && (
+              <>
+                {source.cards_read} of {source.cards_configured} pages were read{" "}
+                <time dateTime={source.as_of ?? undefined} title={formatDateTime(source.as_of)}>
+                  {formatRelative(source.as_of)}
+                </time>
+                .
+              </>
+            )}
           </p>
-        ) : (
-          <Callout tone="warning" title="Using the built-in reference table">
-            {source?.note || "Not enough competitor pages could be read, so the pricing check is using fixed reference figures."}{" "}
-            {source?.last_attempt && `Last attempt ${formatRelative(source.last_attempt)}.`}
-          </Callout>
-        )}
+          {data.refreshing && (
+            <Callout tone="info" title="Reading competitor pages">
+              This takes about a minute. The figures below update when it finishes.
+            </Callout>
+          )}
+          {source?.mode !== "live" && (
+            <Callout tone="warning" title="Using the built-in reference table">
+              {source?.note || "Not enough competitor pages could be read, so the pricing check is using fixed reference figures."}{" "}
+              {source?.last_attempt && `Last attempt ${formatRelative(source.last_attempt)}.`}
+            </Callout>
+          )}
+        </div>
 
-        <section aria-labelledby="tiers-heading">
-          <h2 id="tiers-heading" className="mb-3 text-base font-semibold text-ink">
-            Typical pricing by card tier
-          </h2>
-          <TierCards market={data} />
-        </section>
+        <Section>
+          <SectionHeader title="Typical pricing by card tier" />
+          <TierTable market={data} />
+        </Section>
 
-        <Card>
-          <CardHeader
+        <Section>
+          <SectionHeader
             title="Cards read"
             description="Advertised ranges from marketing pages, not the rates issuers actually book. Open a row to see the wording each figure was read from."
           />
           {data.cards.length === 0 ? (
             <EmptyState
-              icon={Landmark}
               title="No competitor pages have been read yet"
               description="Start a refresh to read them now. It also runs by itself once a day."
               action={
@@ -179,17 +186,16 @@ export default function MarketPage() {
             />
           ) : (
             <>
-              <div className="border-t border-line px-5 py-3">
-                <FilterTabs
-                  label="Filter by card tier"
-                  value={tier}
-                  onChange={setTier}
-                  options={[
-                    { value: "all" as const, label: "All tiers", count: data.cards.length },
-                    ...TIERS.map((name) => ({ value: name, label: TIER_LABEL[name], count: data.cards.filter((card) => card.tier === name).length })),
-                  ]}
-                />
-              </div>
+              <FilterTabs
+                className="mt-3 border-b border-line"
+                label="Filter by card tier"
+                value={tier}
+                onChange={setTier}
+                options={[
+                  { value: "all" as const, label: "All tiers", count: data.cards.length },
+                  ...TIERS.map((name) => ({ value: name, label: TIER_LABEL[name], count: data.cards.filter((card) => card.tier === name).length })),
+                ]}
+              />
               <Table>
                 <caption className="sr-only">Competitor cards and their advertised pricing</caption>
                 <THead>
@@ -222,10 +228,8 @@ export default function MarketPage() {
                           <Td className="tabular hidden whitespace-nowrap @3xl:table-cell">
                             {card.base_rewards_rate === null ? <span className="text-ink-3">—</span> : percent(card.base_rewards_rate)}
                           </Td>
-                          <Td className="hidden @2xl:table-cell">
-                            <Badge tone={read.tone}>{read.label}</Badge>
-                          </Td>
-                          <Td>
+                          <Td className={cn("hidden whitespace-nowrap @2xl:table-cell", read.ink)}>{read.label}</Td>
+                          <Td className="align-middle">
                             <Button
                               variant="ghost"
                               size="icon-sm"
@@ -238,7 +242,7 @@ export default function MarketPage() {
                           </Td>
                         </Tr>
                         {expanded && (
-                          <tr className="border-b border-line last:border-b-0">
+                          <tr className="border-b border-line">
                             <td colSpan={7} className="p-0">
                               <Evidence card={card} />
                             </td>
@@ -251,11 +255,11 @@ export default function MarketPage() {
               </Table>
             </>
           )}
-        </Card>
-        <CardBody className="px-0 pb-0 text-13 text-ink-3">
+        </Section>
+        <p className="max-w-3xl text-13 text-ink-3">
           Late fees and other penalty fees are not read from competitor pages. Legal limits in the pricing check never come
           from this data; they are fixed in the rules.
-        </CardBody>
+        </p>
       </div>
     </Page>
   );

@@ -1,4 +1,4 @@
-import { Search, Upload, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { Switch as RadixSwitch } from "radix-ui";
 import { useId, useRef, useState, type ComponentProps, type DragEvent, type ReactNode } from "react";
 
@@ -49,10 +49,10 @@ interface FilterTabsProps<T extends string> {
   className?: string;
 }
 
-/** A row of mutually exclusive filters, each with how many items it holds. */
+/** A row of mutually exclusive filters, each with how many items it holds. Set as words; the chosen one is underlined. */
 export function FilterTabs<T extends string>({ label, value, onChange, options, className }: FilterTabsProps<T>) {
   return (
-    <div role="group" aria-label={label} className={cn("flex flex-wrap gap-1.5", className)}>
+    <div role="group" aria-label={label} className={cn("flex flex-wrap gap-x-5 gap-y-1", className)}>
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -62,16 +62,12 @@ export function FilterTabs<T extends string>({ label, value, onChange, options, 
             aria-pressed={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "inline-flex h-8 items-center gap-2 rounded-full border px-3 text-13 font-medium transition-colors",
-              active
-                ? "border-ink bg-ink text-white"
-                : "border-line-strong bg-surface text-ink-2 hover:bg-neutral-50 hover:text-ink",
+              "inline-flex h-8 items-center gap-1.5 border-b-2 text-sm transition-colors",
+              active ? "border-ink font-semibold text-ink" : "border-transparent text-ink-2 hover:text-ink",
             )}
           >
             {option.label}
-            {option.count !== undefined && (
-              <span className={cn("tabular text-xs", active ? "text-neutral-200" : "text-ink-3")}>{option.count}</span>
-            )}
+            {option.count !== undefined && <span className="tabular text-13 font-normal text-ink-3">{option.count}</span>}
           </button>
         );
       })}
@@ -140,8 +136,7 @@ export function FileDrop({ file, onChange, accept, hint, label = "Document file"
 
   if (file) {
     return (
-      <div className="flex items-center gap-3 rounded-lg border border-line bg-neutral-50 px-4 py-3">
-        <Upload className="size-4 shrink-0 text-ink-3" aria-hidden />
+      <div className="flex items-center gap-3 rounded-sm border border-line bg-surface px-4 py-3">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-ink">{file.name}</p>
           <p className="text-13 text-ink-3">{Math.max(1, Math.round(file.size / 1024)).toLocaleString()} KB</p>
@@ -162,12 +157,11 @@ export function FileDrop({ file, onChange, accept, hint, label = "Document file"
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
       className={cn(
-        "flex flex-col items-center rounded-lg border border-dashed px-6 py-8 text-center transition-colors",
-        over ? "border-brand-500 bg-brand-50" : "border-line-strong bg-neutral-50",
+        "rounded-sm border border-dashed px-5 py-6 transition-colors",
+        over ? "border-brand-600 bg-brand-50" : "border-line-strong bg-surface",
       )}
     >
-      <Upload className="size-5 text-ink-3" aria-hidden />
-      <p className="mt-3 text-sm text-ink-2">
+      <p className="text-sm text-ink-2">
         Drop a file here, or{" "}
         <button type="button" className="rounded-sm font-medium text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-brand-700" onClick={() => input.current?.click()}>
           choose a file

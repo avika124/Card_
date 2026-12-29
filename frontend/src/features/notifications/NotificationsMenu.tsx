@@ -1,4 +1,4 @@
-import { Bell, BellOff } from "lucide-react";
+import { Bell } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/feedback";
@@ -31,7 +31,7 @@ export function NotificationsMenu() {
       </PopoverTrigger>
       <PopoverContent className="flex max-h-[min(32rem,calc(100dvh-5rem))] w-[min(24rem,calc(100vw-1.5rem))] flex-col">
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
-          <h2 className="text-sm font-semibold text-ink">Notifications</h2>
+          <h2 className="font-serif text-base font-semibold text-ink">Notifications</h2>
           {unread > 0 && (
             <Button variant="link" size="sm" loading={markRead.isPending} onClick={() => markRead.mutate()}>
               Mark all as read
@@ -40,17 +40,17 @@ export function NotificationsMenu() {
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto" tabIndex={0} role="region" aria-label="Notification list">
           {notifications.isPending ? (
-            <SkeletonRows rows={3} />
+            <SkeletonRows rows={3} className="px-3" />
           ) : notifications.isError ? (
-            <ErrorState what="notifications" error={notifications.error} onRetry={() => notifications.refetch()} className="py-8" />
+            <ErrorState what="notifications" error={notifications.error} onRetry={() => notifications.refetch()} className="px-4 py-6" />
           ) : items.length === 0 ? (
-            <EmptyState icon={BellOff} title="Nothing new" description="Decisions and new submissions will appear here." className="py-8" />
+            <EmptyState title="Nothing new" description="Decisions and new submissions will appear here." className="px-4 py-6" />
           ) : (
             <ul className="divide-y divide-line">
               {items.slice(0, 20).map((item) => (
                 <li key={item.id} className="flex gap-3 px-4 py-3">
                   <span
-                    className={cn("mt-1.5 size-2 shrink-0 rounded-full", item.is_read ? "bg-transparent" : "bg-brand-500")}
+                    className={cn("mt-1.5 size-2 shrink-0", item.is_read ? "bg-transparent" : "bg-brand-600")}
                     aria-hidden
                   />
                   <div className="min-w-0 flex-1">

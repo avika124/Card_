@@ -41,8 +41,8 @@ export default function LoginPage() {
 
   return (
     <AuthLayout>
-      <h1 className="text-2xl font-semibold tracking-tight text-ink">Sign in</h1>
-      <p className="mt-1.5 text-sm text-ink-3">Use the email and password your administrator gave you.</p>
+      <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">Sign in</h1>
+      <p className="mt-2 text-sm text-ink-2">Use the email and password your administrator gave you.</p>
       <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
         {error && <Callout tone="danger">{error}</Callout>}
         <Field label="Email">

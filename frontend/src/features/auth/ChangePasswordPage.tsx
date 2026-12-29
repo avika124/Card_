@@ -60,8 +60,8 @@ export default function ChangePasswordPage() {
 
   return (
     <AuthLayout>
-      <h1 className="text-2xl font-semibold tracking-tight text-ink">Choose a new password</h1>
-      <p className="mt-1.5 text-sm text-ink-3">
+      <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">Choose a new password</h1>
+      <p className="mt-2 text-sm text-ink-2">
         {forced
           ? "Your current password has to be replaced before you can continue."
           : `Signed in as ${user.email}.`}

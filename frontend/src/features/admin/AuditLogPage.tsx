@@ -1,12 +1,12 @@
-import { Download, ScrollText, SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { TabIntro } from "@/app/SectionTabs";
+
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { SearchInput } from "@/components/ui/controls";
 import { EmptyState, ErrorState, SkeletonRows } from "@/components/ui/feedback";
 import { Select } from "@/components/ui/field";
-import { Page, PageHeader } from "@/components/ui/layout";
+import { Toolbar } from "@/components/ui/section";
 import { Table, Td, Th, THead, Tr } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import { api } from "@/lib/api/client";
@@ -45,19 +45,17 @@ export default function AuditLogPage() {
   }
 
   return (
-    <Page>
-      <PageHeader
-        title="Audit log"
-        description="A record of who did what, and when. Entries cannot be edited or removed."
+    <>
+      <TabIntro
         actions={
           <Button onClick={exportLog} loading={exporting}>
-            {!exporting && <Download />}
             Export
           </Button>
         }
-      />
-      <Card>
-        <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
+      >
+        A record of who did what, and when. Entries cannot be edited or removed.
+      </TabIntro>
+        <Toolbar>
           <p className="mr-auto text-sm text-ink-2" aria-live="polite">
             {log.isSuccess ? `${plural(shown.length, "entry", "entries")}${entries.length >= 500 ? " (the latest 500 are shown; export for more)" : ""}` : " "}
           </p>
@@ -70,15 +68,15 @@ export default function AuditLogPage() {
             ))}
           </Select>
           <SearchInput value={search} onChange={setSearch} label="Search the audit log" placeholder="Search person or detail" className="w-full sm:w-64" />
-        </div>
+        </Toolbar>
         {log.isPending ? (
           <SkeletonRows rows={8} />
         ) : log.isError ? (
           <ErrorState what="the audit log" error={log.error} onRetry={() => log.refetch()} />
         ) : entries.length === 0 ? (
-          <EmptyState icon={ScrollText} title="No activity recorded yet" />
+          <EmptyState title="No activity recorded yet" />
         ) : shown.length === 0 ? (
-          <EmptyState icon={SearchX} title="Nothing matches" description="Try another action, or clear the search." />
+          <EmptyState title="Nothing matches" description="Try another action, or clear the search." />
         ) : (
           <Table>
             <caption className="sr-only">Audit log entries, newest first</caption>
@@ -106,7 +104,6 @@ export default function AuditLogPage() {
             </tbody>
           </Table>
         )}
-      </Card>
-    </Page>
+    </>
   );
 }

@@ -1,21 +1,21 @@
-import { Building2, Plus, SearchX, Trash2 } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 
+import { TabIntro } from "@/app/SectionTabs";
+
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { FileDrop, FilterTabs, SearchInput } from "@/components/ui/controls";
 import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { Callout, EmptyState, ErrorState, SkeletonRows } from "@/components/ui/feedback";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
-import { StatTile } from "@/components/ui/figures";
-import { Page, PageHeader } from "@/components/ui/layout";
+import { textLink, Toolbar } from "@/components/ui/section";
 import { Table, Td, Th, THead, Tr } from "@/components/ui/table";
 import { Tab, TabPanel, Tabs, TabsList } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast";
 import { useDocTypes } from "@/features/submissions/api";
 import type { DocTypes, MemoryDocument } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
-import { formatDate, formatNumber, humanize, plural } from "@/lib/format";
+import { cn } from "@/lib/cn";
+import { formatDate, humanize, plural } from "@/lib/format";
 
 import { useAddMemoryDocument, useDeleteMemoryDocument, useLoadMemorySamples, useMemoryDocuments, useMemoryStats } from "./api";
 
@@ -165,107 +165,103 @@ export default function CompanyMemoryPage() {
   }
 
   return (
-    <Page>
-      <PageHeader
-        title="Company memory"
-        description="Communications the company has already sent or published. When a submission asks for it, the new document is compared with these and contradictions are flagged."
+    <>
+      <TabIntro
         actions={
           isReviewer && (
             <Button variant="primary" onClick={() => setAdding(true)}>
-              <Plus />
               Add a document
             </Button>
           )
         }
-      />
+      >
+        Communications the company has already sent or published. When a submission asks for it, the new document is
+        compared with these and contradictions are flagged.
+        {documents.isSuccess && stats.isSuccess && rows.length > 0 && (
+          <>
+            {" "}
+            It holds {plural(rows.length, "document")} of {plural(types.length, "kind")}, in {plural(stats.data.total, "passage")}.
+          </>
+        )}
+      </TabIntro>
 
-      <div className="space-y-6">
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-          <StatTile label="Documents" value={documents.data?.length ?? "—"} icon={Building2} />
-          <StatTile label="Passages stored" value={stats.data ? formatNumber(stats.data.total) : "—"} note="A passage is a few paragraphs of one document" />
-          <StatTile label="Kinds of document" value={documents.data ? types.length : "—"} className="col-span-2 lg:col-span-1" />
-        </div>
-
-        <Card>
-          {rows.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
-              <FilterTabs
-                label="Filter by type"
-                value={type}
-                onChange={setType}
-                options={[
-                  { value: "all", label: "All", count: rows.length },
-                  ...types.map((value) => ({ value, label: label(value), count: rows.filter((row) => row.doc_type === value).length })),
-                ]}
-              />
-              <SearchInput value={search} onChange={setSearch} label="Search company memory" placeholder="Search name or product" className="w-full sm:w-64" />
-            </div>
-          )}
-          {documents.isPending ? (
-            <SkeletonRows />
-          ) : documents.isError ? (
-            <ErrorState what="company memory" error={documents.error} onRetry={() => documents.refetch()} />
-          ) : rows.length === 0 ? (
-            <EmptyState
-              icon={Building2}
-              title="Company memory is empty"
-              description="Add things the company has already sent out, such as past campaigns, disclosures and scripts, so new documents can be checked for contradictions."
-              action={
-                isReviewer && (
-                  <>
-                    <Button variant="primary" onClick={() => setAdding(true)}>
-                      Add a document
-                    </Button>
-                    <Button onClick={loadSamples} loading={samples.isPending}>
-                      Load sample documents
-                    </Button>
-                  </>
-                )
-              }
-            />
-          ) : shown.length === 0 ? (
-            <EmptyState icon={SearchX} title="Nothing matches" description="Try another type, or clear the search." />
-          ) : (
-            <Table>
-              <caption className="sr-only">Documents in company memory</caption>
-              <THead>
-                <tr>
-                  <Th>Document</Th>
-                  <Th>Type</Th>
-                  <Th className="hidden @2xl:table-cell">Product</Th>
-                  <Th className="hidden @xl:table-cell">Date</Th>
-                  <Th className="hidden @4xl:table-cell">Version</Th>
-                  {isReviewer && (
-                    <Th className="w-12">
-                      <span className="sr-only">Remove</span>
-                    </Th>
-                  )}
-                </tr>
-              </THead>
-              <tbody>
-                {shown.map((row) => (
-                  <Tr key={row.source}>
-                    <Td className="max-w-0 min-w-48 truncate font-medium text-ink" title={row.source}>
-                      {row.source}
-                    </Td>
-                    <Td className="whitespace-nowrap">{label(row.doc_type)}</Td>
-                    <Td className="hidden @2xl:table-cell">{row.product === "general" ? <span className="text-ink-3">—</span> : row.product}</Td>
-                    <Td className="hidden whitespace-nowrap @xl:table-cell">{formatDate(row.date)}</Td>
-                    <Td className="hidden @4xl:table-cell">{row.version || <span className="text-ink-3">—</span>}</Td>
-                    {isReviewer && (
-                      <Td>
-                        <Button variant="danger-ghost" size="icon-sm" aria-label={`Remove ${row.source}`} onClick={() => setRemoving(row.source)}>
-                          <Trash2 />
-                        </Button>
-                      </Td>
-                    )}
-                  </Tr>
-                ))}
-              </tbody>
-            </Table>
-          )}
-        </Card>
-      </div>
+      {rows.length > 0 && (
+        <Toolbar>
+          <FilterTabs
+            label="Filter by type"
+            value={type}
+            onChange={setType}
+            options={[
+              { value: "all", label: "All", count: rows.length },
+              ...types.map((value) => ({ value, label: label(value), count: rows.filter((row) => row.doc_type === value).length })),
+            ]}
+          />
+          <SearchInput value={search} onChange={setSearch} label="Search company memory" placeholder="Search name or product" className="w-full sm:w-64" />
+        </Toolbar>
+      )}
+      {documents.isPending ? (
+        <SkeletonRows />
+      ) : documents.isError ? (
+        <ErrorState what="company memory" error={documents.error} onRetry={() => documents.refetch()} />
+      ) : rows.length === 0 ? (
+        <EmptyState
+          className="border-t border-ink"
+          title="Company memory is empty"
+          description="Add things the company has already sent out, such as past campaigns, disclosures and scripts, so new documents can be checked for contradictions."
+          action={
+            isReviewer && (
+              <>
+                <Button variant="primary" onClick={() => setAdding(true)}>
+                  Add a document
+                </Button>
+                <Button onClick={loadSamples} loading={samples.isPending}>
+                  Load sample documents
+                </Button>
+              </>
+            )
+          }
+        />
+      ) : shown.length === 0 ? (
+        <EmptyState title="Nothing matches" description="Try another type, or clear the search." />
+      ) : (
+        <Table>
+          <caption className="sr-only">Documents in company memory</caption>
+          <THead>
+            <tr>
+              <Th>Document</Th>
+              <Th>Type</Th>
+              <Th className="hidden @2xl:table-cell">Product</Th>
+              <Th className="hidden @xl:table-cell">Date</Th>
+              <Th className="hidden @4xl:table-cell">Version</Th>
+              {isReviewer && (
+                <Th className="w-20">
+                  <span className="sr-only">Remove</span>
+                </Th>
+              )}
+            </tr>
+          </THead>
+          <tbody>
+            {shown.map((row) => (
+              <Tr key={row.source}>
+                <Td className="max-w-0 min-w-48 truncate font-medium text-ink" title={row.source}>
+                  {row.source}
+                </Td>
+                <Td className="whitespace-nowrap">{label(row.doc_type)}</Td>
+                <Td className="hidden @2xl:table-cell">{row.product === "general" ? <span className="text-ink-3">—</span> : row.product}</Td>
+                <Td className="hidden whitespace-nowrap @xl:table-cell">{formatDate(row.date)}</Td>
+                <Td className="hidden @4xl:table-cell">{row.version || <span className="text-ink-3">—</span>}</Td>
+                {isReviewer && (
+                  <Td className="text-right">
+                    <button type="button" className={cn(textLink, "text-13 text-danger-700 decoration-danger-200 hover:decoration-danger-700")} aria-label={`Remove ${row.source}`} onClick={() => setRemoving(row.source)}>
+                      Remove
+                    </button>
+                  </Td>
+                )}
+              </Tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
 
       <AddDocumentDialog open={adding} onClose={() => setAdding(false)} docTypes={docTypes.data} />
       <ConfirmDialog
@@ -292,6 +288,6 @@ export default function CompanyMemoryPage() {
           });
         }}
       />
-    </Page>
+    </>
   );
 }

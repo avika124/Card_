@@ -1,33 +1,30 @@
-import { BadgeDollarSign, CircleAlert, CircleCheck, Info, Minus, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Callout, EmptyState } from "@/components/ui/feedback";
+import { Callout } from "@/components/ui/feedback";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
-import { StatTile } from "@/components/ui/figures";
 import { Page, PageHeader } from "@/components/ui/layout";
+import { Section, SectionHeader, textLink } from "@/components/ui/section";
 import { Tab, TabPanel, Tabs, TabsList } from "@/components/ui/tabs";
 import { useSubmissions } from "@/features/submissions/api";
 import type { BenchmarkSource, PricingFinding, PricingResult } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
-import { formatDateTime, formatNumber, formatUsd, humanize, TIER_LABEL } from "@/lib/format";
+import { formatDateTime, formatNumber, formatUsd, humanize, plural, TIER_LABEL } from "@/lib/format";
 
 import { useCheckPricing } from "./api";
 
 type Group = "violation" | "attention" | "opportunity" | "fine";
 
-const STATUS: Record<string, { label: string; tone: Tone; icon: LucideIcon; group: Group }> = {
-  EXCEEDS_CAP: { label: "Over the legal limit", tone: "danger", icon: CircleAlert, group: "violation" },
-  NEAR_CAP: { label: "Close to the legal limit", tone: "warning", icon: TriangleAlert, group: "attention" },
-  UNVERIFIED: { label: "Could not be verified", tone: "warning", icon: TriangleAlert, group: "attention" },
-  BELOW_MARKET: { label: "Below market", tone: "info", icon: Info, group: "opportunity" },
-  GAP: { label: "Not in the offer", tone: "info", icon: Info, group: "opportunity" },
-  AT_CAP: { label: "At the legal limit", tone: "neutral", icon: Minus, group: "fine" },
-  AT_MARKET: { label: "In line with the market", tone: "success", icon: CircleCheck, group: "fine" },
-  ABOVE_MARKET: { label: "Above market", tone: "neutral", icon: Minus, group: "fine" },
+const STATUS: Record<string, { label: string; group: Group }> = {
+  EXCEEDS_CAP: { label: "Over the legal limit", group: "violation" },
+  NEAR_CAP: { label: "Close to the legal limit", group: "attention" },
+  UNVERIFIED: { label: "Could not be verified", group: "attention" },
+  BELOW_MARKET: { label: "Below market", group: "opportunity" },
+  GAP: { label: "Not in the offer", group: "opportunity" },
+  AT_CAP: { label: "At the legal limit", group: "fine" },
+  AT_MARKET: { label: "In line with the market", group: "fine" },
+  ABOVE_MARKET: { label: "Above market", group: "fine" },
 };
 
 const GROUPS: { key: Group; title: string; description: string }[] = [
@@ -37,21 +34,27 @@ const GROUPS: { key: Group; title: string; description: string }[] = [
   { key: "fine", title: "No change indicated", description: "Within legal limits and in line with comparable cards." },
 ];
 
-const EDGE: Record<Group, string> = {
-  violation: "border-l-danger-500",
-  attention: "border-l-warning-500",
-  opportunity: "border-l-info-500",
-  fine: "border-l-neutral-200",
+const INK: Record<Group, string> = {
+  violation: "text-danger-700",
+  attention: "text-warning-700",
+  opportunity: "text-info-700",
+  fine: "text-ink-3",
+};
+const MARK: Record<Group, string> = {
+  violation: "bg-danger-500",
+  attention: "bg-warning-500",
+  opportunity: "bg-info-500",
+  fine: "bg-neutral-500",
 };
 
 function describe(status: string) {
-  return STATUS[status] ?? { label: humanize(status.toLowerCase()), tone: "neutral" as Tone, icon: Minus, group: "fine" as Group };
+  return STATUS[status] ?? { label: humanize(status.toLowerCase()), group: "fine" as Group };
 }
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs font-medium tracking-wide text-ink-3 uppercase">{label}</dt>
+      <dt className="text-13 text-ink-3">{label}</dt>
       <dd className="mt-0.5 text-sm break-words text-ink">{value || "—"}</dd>
     </div>
   );
@@ -61,24 +64,25 @@ function FindingRow({ finding, group }: { finding: PricingFinding; group: Group 
   const status = describe(finding.status);
   const noAction = /^no change indicated\.?$/i.test(finding.recommendation.trim());
   return (
-    <li className={cn("rounded-lg border border-l-4 border-line bg-surface p-4", EDGE[group])}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-ink">{finding.item}</h3>
-        <Badge tone={status.tone} icon={status.icon}>
+    <li className="border-b border-line px-1 py-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h3 className="text-base font-semibold text-ink">{finding.item}</h3>
+        <p className={cn("inline-flex items-center gap-1.5 text-sm font-medium", INK[group])}>
+          <span className={cn("size-2 shrink-0", MARK[group])} aria-hidden />
           {status.label}
-        </Badge>
+        </p>
       </div>
-      <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-3">
+      <dl className="mt-2 grid gap-x-8 gap-y-3 sm:grid-cols-3">
         <Fact label="In this offer" value={finding.current_value} />
         <Fact label="Comparable cards" value={finding.benchmark} />
         <Fact label="Legal limit" value={finding.regulatory_max} />
       </dl>
       {(finding.revenue_opportunity || !noAction) && (
-        <div className="mt-3 space-y-1 border-t border-line pt-3 text-sm text-ink-2">
+        <div className="mt-3 max-w-3xl space-y-1 text-sm text-ink-2">
           {finding.revenue_opportunity && <p>{finding.revenue_opportunity}</p>}
           {!noAction && (
             <p>
-              <span className="font-medium text-ink">Suggested: </span>
+              <span className="font-semibold text-ink">Suggested: </span>
               {finding.recommendation}
             </p>
           )}
@@ -94,18 +98,18 @@ function FindingRow({ finding, group }: { finding: PricingFinding; group: Group 
 function BenchmarkNote({ source }: { source: BenchmarkSource | null }) {
   if (source?.mode === "live") {
     return (
-      <p className="text-13 text-ink-3">
+      <p>
         Market figures were read from {source.cards_read} competitor card pages on {formatDateTime(source.as_of)}.{" "}
-        <Link to="/pricing/market" className="font-medium text-brand-600 hover:underline">
+        <Link to="/pricing/market" className={textLink}>
           See the sources
         </Link>
       </p>
     );
   }
   return (
-    <p className="text-13 text-ink-3">
+    <p>
       Market figures come from the built-in reference table, because live competitor data was not available.{" "}
-      <Link to="/pricing/market" className="font-medium text-brand-600 hover:underline">
+      <Link to="/pricing/market" className={textLink}>
         Competitor pricing
       </Link>
     </p>
@@ -117,58 +121,48 @@ function Results({ result }: { result: PricingResult }) {
     ...group,
     findings: result.findings.filter((finding) => describe(finding.status).group === group.key),
   })).filter((group) => group.findings.length > 0);
-  const upside = result.summary.quantified_upside_usd;
+  const { violations, findings: checked, quantified_upside_usd: upside } = result.summary;
 
   return (
-    <div className="space-y-6">
-      {result.summary.violations > 0 ? (
-        <Callout
-          tone="danger"
-          title={`${result.summary.violations} ${result.summary.violations === 1 ? "term is" : "terms are"} over a legal limit`}
-        >
-          Do not send this offer until {result.summary.violations === 1 ? "it is" : "they are"} corrected.
-        </Callout>
-      ) : (
-        <Callout tone="success" title="No term is over a legal limit">
-          Every rate and fee the check could read is within the limits it tests.
-        </Callout>
-      )}
-
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatTile label="Over a legal limit" value={result.summary.violations} />
-        <StatTile label="Terms checked" value={result.summary.findings} />
-        <StatTile
-          label="Estimated upside per year"
-          value={upside > 0 ? formatUsd(upside, true) : "None found"}
-          note={`Assuming ${formatNumber(result.accounts_assumed)} accounts`}
-        />
-        <StatTile
-          label="Compared with"
-          value={TIER_LABEL[result.tier] ?? humanize(result.tier)}
-          note={result.initial_credit_line ? `Credit line ${formatUsd(result.initial_credit_line)}` : "Credit line not stated"}
-        />
+    <div className="space-y-10">
+      <div>
+        <h2 className={cn("font-serif text-2xl font-semibold tracking-tight", violations > 0 ? "text-danger-700" : "text-ink")}>
+          {violations > 0 ? `${plural(violations, "term is", "terms are")} over a legal limit` : "No term is over a legal limit"}
+        </h2>
+        <p className="mt-2 max-w-3xl text-base text-ink-2">
+          {violations > 0
+            ? `Do not send this offer until ${violations === 1 ? "it is" : "they are"} corrected. `
+            : "Every rate and fee the check could read is within the limits it tests. "}
+          {plural(checked, "term was", "terms were")} checked and compared with {(TIER_LABEL[result.tier] ?? humanize(result.tier)).toLowerCase()} cards
+          {result.initial_credit_line ? `, at a credit line of ${formatUsd(result.initial_credit_line)}` : "; the credit line is not stated"}.{" "}
+          {upside > 0
+            ? `Estimated upside: ${formatUsd(upside, true)} a year, assuming ${formatNumber(result.accounts_assumed)} accounts.`
+            : "No revenue upside was found."}
+        </p>
       </div>
 
       {grouped.map((group) => (
-        <section key={group.key} aria-labelledby={`group-${group.key}`}>
-          <h2 id={`group-${group.key}`} className="text-base font-semibold text-ink">
-            {group.title} <span className="tabular font-normal text-ink-3">({group.findings.length})</span>
-          </h2>
-          <p className="mt-0.5 text-13 text-ink-3">{group.description}</p>
-          <ul className="mt-3 space-y-3">
+        <Section key={group.key} aria-labelledby={`group-${group.key}`}>
+          <SectionHeader
+            title={
+              <span id={`group-${group.key}`}>
+                {group.title} <span className="tabular font-sans text-sm font-normal text-ink-3">{group.findings.length}</span>
+              </span>
+            }
+            description={group.description}
+          />
+          <ul className="mt-2 border-t border-line">
             {group.findings.map((finding) => (
               <FindingRow key={finding.item} finding={finding} group={group.key} />
             ))}
           </ul>
-        </section>
+        </Section>
       ))}
 
-      <div className="space-y-2 border-t border-line pt-4">
-        {result.comparables.length > 0 && (
-          <p className="text-13 text-ink-3">Comparable cards: {result.comparables.join(", ")}.</p>
-        )}
+      <div className="max-w-3xl space-y-2 text-13 text-ink-3">
+        {result.comparables.length > 0 && <p>Comparable cards: {result.comparables.join(", ")}.</p>}
         <BenchmarkNote source={result.benchmark_source} />
-        <p className="text-13 text-ink-3">{result.disclaimer}</p>
+        <p>{result.disclaimer}</p>
       </div>
     </div>
   );
@@ -220,75 +214,59 @@ export default function PricingCheckPage() {
     <Page>
       <PageHeader
         title="Pricing check"
-        description="Checks an offer's rates and fees against legal limits and against comparable cards. It uses fixed rules and arithmetic only; no AI is involved in any number."
+        description="Checks an offer's rates and fees against legal limits and comparable cards. Fixed rules and arithmetic only: no AI is involved in any number."
       />
-      <form onSubmit={onSubmit} noValidate>
-        <Card>
-          <CardHeader title="The offer" />
-          <CardBody>
-            <Tabs value={source} onValueChange={(value) => setSource(value as "text" | "submission")}>
-              <TabsList>
-                <Tab value="text">Paste the terms</Tab>
-                <Tab value="submission">Use a submission</Tab>
-              </TabsList>
-              <TabPanel value="text">
-                <Field label="Pricing and terms" error={attempted && source === "text" ? problems.content || undefined : undefined} hint="The rates-and-fees table from the offer works best.">
-                  <Textarea rows={10} value={text} onChange={(event) => setText(event.target.value)} placeholder="Annual Percentage Rate (APR) for Purchases 18.99% to 27.99%…" />
-                </Field>
-              </TabPanel>
-              <TabPanel value="submission">
-                <Field
-                  label="Submission"
-                  error={attempted && source === "submission" ? problems.content || undefined : undefined}
-                  hint={submissions.isSuccess && usable.length === 0 ? "There are no submissions yet." : undefined}
-                >
-                  <Select value={submissionId} onChange={(event) => setSubmissionId(event.target.value)} disabled={submissions.isPending}>
-                    <option value="">{submissions.isPending ? "Loading…" : "Choose a submission"}</option>
-                    {usable.map((row) => (
-                      <option key={row.id} value={row.id}>
-                        {row.title}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              </TabPanel>
-            </Tabs>
-            <div className="mt-5 flex flex-wrap items-end gap-4 border-t border-line pt-5">
-              <Field
-                label="Number of accounts"
-                hint="Used only to estimate yearly revenue impact."
-                error={attempted ? problems.accounts || undefined : undefined}
-                className="w-56"
-              >
-                <Input type="number" inputMode="numeric" min={1} step={1000} value={accounts} onChange={(event) => setAccounts(event.target.value)} />
-              </Field>
-              <Button type="submit" variant="primary" loading={check.isPending} className="mb-[1.625rem]">
-                {!check.isPending && <BadgeDollarSign />}
-                Check pricing
-              </Button>
-            </div>
-          </CardBody>
-        </Card>
+      <form onSubmit={onSubmit} noValidate className="max-w-4xl">
+        <Tabs value={source} onValueChange={(value) => setSource(value as "text" | "submission")}>
+          <TabsList>
+            <Tab value="text">Paste the terms</Tab>
+            <Tab value="submission">Use a submission</Tab>
+          </TabsList>
+          <TabPanel value="text">
+            <Field label="Pricing and terms" error={attempted && source === "text" ? problems.content || undefined : undefined} hint="The rates-and-fees table from the offer works best.">
+              <Textarea rows={9} value={text} onChange={(event) => setText(event.target.value)} placeholder="Annual Percentage Rate (APR) for Purchases 18.99% to 27.99%…" />
+            </Field>
+          </TabPanel>
+          <TabPanel value="submission">
+            <Field
+              label="Submission"
+              error={attempted && source === "submission" ? problems.content || undefined : undefined}
+              hint={submissions.isSuccess && usable.length === 0 ? "There are no submissions yet." : undefined}
+            >
+              <Select value={submissionId} onChange={(event) => setSubmissionId(event.target.value)} disabled={submissions.isPending}>
+                <option value="">{submissions.isPending ? "Loading…" : "Choose a submission"}</option>
+                {usable.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.title}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </TabPanel>
+        </Tabs>
+        <div className="mt-5 flex flex-wrap items-end gap-4">
+          <Field
+            label="Number of accounts"
+            hint="Used only to estimate yearly revenue impact."
+            error={attempted ? problems.accounts || undefined : undefined}
+            className="w-56"
+          >
+            <Input type="number" inputMode="numeric" min={1} step={1000} value={accounts} onChange={(event) => setAccounts(event.target.value)} />
+          </Field>
+          <Button type="submit" variant="primary" loading={check.isPending} className="mb-[1.625rem]">
+            Check pricing
+          </Button>
+        </div>
       </form>
 
-      <div ref={results} className="mt-6 scroll-mt-20" aria-live="polite">
+      <div ref={results} className="mt-10 scroll-mt-20" aria-live="polite">
         {check.isError ? (
           <Callout tone="danger" title="The pricing check could not be run">
             {check.error.message}
           </Callout>
         ) : check.data ? (
           <Results result={check.data} />
-        ) : (
-          !check.isPending && (
-            <Card>
-              <EmptyState
-                icon={BadgeDollarSign}
-                title="No check run yet"
-                description="Paste an offer's terms or choose a submission, then run the check. Results appear here."
-              />
-            </Card>
-          )
-        )}
+        ) : null}
       </div>
     </Page>
   );

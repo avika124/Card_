@@ -16,6 +16,8 @@ const catalog = {
 };
 
 const submitButton = () => screen.getByRole("button", { name: "Submit for analysis" });
+/** The regulations and the comparison switch are tucked away until asked for. */
+const openChoices = async () => fireEvent.click(await screen.findByRole("button", { name: "Change what\u2019s checked" }));
 
 describe("SubmitPage", () => {
   it("says what is missing instead of sending an incomplete form", async () => {
@@ -32,9 +34,35 @@ describe("SubmitPage", () => {
   it("requires at least one regulation", async () => {
     mockApi(catalog);
     renderApp(<SubmitPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Clear" }));
+    await openChoices();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.getByText(/No regulation is selected\./)).toBeInTheDocument();
     fireEvent.click(submitButton());
     expect(await screen.findByText("Select at least one regulation.")).toBeInTheDocument();
+  });
+
+  it("checks everything by default and keeps the choices out of the way", async () => {
+    mockApi(catalog);
+    renderApp(<SubmitPage />);
+    expect(await screen.findByText(/Checked against all 2 regulations\./)).toBeInTheDocument();
+    expect(screen.getByText(/Not compared with earlier company communications\./)).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /TILA/ })).not.toBeInTheDocument();
+
+    await openChoices();
+    fireEvent.click(screen.getByRole("checkbox", { name: /TILA/ }));
+    expect(screen.getByText(/Checked against 1 of 2 regulations\./)).toBeInTheDocument();
+  });
+
+  it("opens the choices when the problem is inside them", async () => {
+    mockApi(catalog);
+    renderApp(<SubmitPage />);
+    await openChoices();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hide the choices" }));
+    expect(screen.queryByRole("checkbox", { name: /TILA/ })).not.toBeInTheDocument();
+    fireEvent.click(submitButton());
+    expect(await screen.findByRole("checkbox", { name: /TILA/ })).toBeInTheDocument();
+    expect(screen.getByText("Select at least one regulation.")).toBeInTheDocument();
   });
 
   it("sends the document with the chosen regulations, then opens it", async () => {
@@ -43,6 +71,7 @@ describe("SubmitPage", () => {
 
     fireEvent.change(await screen.findByLabelText("Title"), { target: { value: "  Spring mailer " } });
     fireEvent.change(screen.getByLabelText("Document text"), { target: { value: "0% intro APR for 15 months" } });
+    await openChoices();
     fireEvent.click(screen.getByRole("checkbox", { name: /TILA/ })); // untick one
     fireEvent.click(submitButton());
 
@@ -60,7 +89,8 @@ describe("SubmitPage", () => {
   it("warns when a comparison is asked for but company memory is empty", async () => {
     mockApi(catalog);
     renderApp(<SubmitPage />);
-    fireEvent.click(await screen.findByRole("switch", { name: /compare with earlier company communications/i }));
+    await openChoices();
+    fireEvent.click(screen.getByRole("switch", { name: /compare with earlier company communications/i }));
     expect(await screen.findByText("Company memory is empty")).toBeInTheDocument();
   });
 

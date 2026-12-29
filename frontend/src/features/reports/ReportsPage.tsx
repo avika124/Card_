@@ -1,18 +1,18 @@
-import { ChartColumn, Download } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyState, ErrorState, PageLoading } from "@/components/ui/feedback";
-import { SegmentedBar, StatTile, type Part } from "@/components/ui/figures";
+import { SegmentedBar, type Part } from "@/components/ui/figures";
 import { Page, PageHeader } from "@/components/ui/layout";
 import { Tooltip } from "@/components/ui/menu";
+import { Section, SectionBody, SectionHeader, textLink } from "@/components/ui/section";
 import { toast } from "@/components/ui/toast";
 import { useAnalytics } from "@/features/submissions/api";
 import { api } from "@/lib/api/client";
 import type { SubmissionStatus } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, plural } from "@/lib/format";
 
 import { issuesByRegulation, LEVELS } from "./logic";
 
@@ -23,7 +23,7 @@ function IssuesChart({ rows }: { rows: ReturnType<typeof issuesByRegulation> }) 
       <ul className="mb-4 flex flex-wrap gap-x-4 gap-y-1" aria-label="Severity key">
         {LEVELS.map((level) => (
           <li key={level.key} className="inline-flex items-center gap-1.5 text-13 text-ink-2">
-            <span className={cn("size-2.5 rounded-full", level.fill)} aria-hidden />
+            <span className={cn("size-2 shrink-0", level.fill)} aria-hidden />
             {level.label}
           </li>
         ))}
@@ -34,13 +34,13 @@ function IssuesChart({ rows }: { rows: ReturnType<typeof issuesByRegulation> }) 
             <span className="truncate text-sm text-ink-2">{row.regulation}</span>
             <span className="tabular text-sm font-medium text-ink">{formatNumber(row.total)}</span>
             <div
-              className="col-span-2 flex h-2 gap-0.5"
+              className="col-span-2 flex h-2.5 gap-0.5"
               role="img"
               aria-label={`${row.regulation}: ${LEVELS.filter((level) => row.counts[level.key]).map((level) => `${row.counts[level.key]} ${level.label.toLowerCase()}`).join(", ")}`}
             >
               {LEVELS.filter((level) => row.counts[level.key] > 0).map((level) => (
                 <Tooltip key={level.key} label={`${row.regulation} · ${level.label}: ${row.counts[level.key]}`}>
-                  <div className={cn("h-full min-w-1.5 rounded-sm", level.fill)} style={{ width: `${(row.counts[level.key] / max) * 100}%` }} />
+                  <div className={cn("h-full min-w-1.5", level.fill)} style={{ width: `${(row.counts[level.key] / max) * 100}%` }} />
                 </Tooltip>
               ))}
             </div>
@@ -90,52 +90,63 @@ export default function ReportsPage() {
     }
   }
 
+  const approvedShare = decided ? Math.round((count("approved") / decided) * 100) : 0;
+
   return (
     <Page>
-      <PageHeader title="Reports" description="How much is being reviewed, how it is decided, and where the issues are." />
+      <PageHeader title="Reports" />
       {data.total_submissions === 0 ? (
-        <Card>
-          <EmptyState icon={ChartColumn} title="Nothing to report yet" description="Figures appear here once documents have been submitted." />
-        </Card>
+        <EmptyState title="Nothing to report yet" description="Figures appear here once documents have been submitted." />
       ) : (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <StatTile label="Submissions" value={data.total_submissions} to="/submissions" />
-            <StatTile label="Waiting for review" value={data.pending} to="/queue" />
-            <StatTile
-              label="Approved, of those decided"
-              value={decided ? `${Math.round((count("approved") / decided) * 100)}%` : "—"}
-              note={decided ? `${count("approved")} of ${decided} decided` : "No decisions yet"}
-            />
-            <StatTile label="Contradictions found" value={data.total_conflicts} note="With earlier company communications" />
-          </div>
+        <div className="space-y-10">
+          <p className="max-w-3xl text-base text-ink-2">
+            <Link to="/submissions" className={textLink}>
+              {plural(data.total_submissions, "document")}
+            </Link>{" "}
+            {data.total_submissions === 1 ? "has" : "have"} been submitted.{" "}
+            {data.pending > 0 ? (
+              <>
+                <Link to="/queue" className={textLink}>
+                  {formatNumber(data.pending)}
+                </Link>{" "}
+                {data.pending === 1 ? "is" : "are"} waiting for review.
+              </>
+            ) : (
+              "None is waiting for review."
+            )}{" "}
+            {decided > 0
+              ? `Of the ${formatNumber(decided)} decided, ${formatNumber(count("approved"))} ${count("approved") === 1 ? "was" : "were"} approved (${approvedShare}%).`
+              : "No decisions have been made yet."}{" "}
+            {data.total_conflicts > 0
+              ? `${plural(data.total_conflicts, "contradiction")} with earlier company communications ${data.total_conflicts === 1 ? "was" : "were"} found.`
+              : "No contradictions with earlier company communications were found."}
+          </p>
 
-          <div className="grid items-start gap-6 lg:grid-cols-2">
-            <Card>
-              <CardHeader title="Submissions by status" description={`${formatNumber(data.total_submissions)} in total.`} />
-              <CardBody>
+          <div className="grid items-start gap-x-12 gap-y-10 lg:grid-cols-2">
+            <Section>
+              <SectionHeader title="Submissions by status" />
+              <SectionBody>
                 <SegmentedBar label="Submissions by status" parts={parts} />
-              </CardBody>
-            </Card>
-            <Card>
-              <CardHeader title="Issues by regulation" description="Findings raised across all submissions, by severity." />
-              <CardBody>
+              </SectionBody>
+            </Section>
+            <Section>
+              <SectionHeader title="Issues by regulation" description="Findings raised across all submissions, by severity." />
+              <SectionBody>
                 {issues.length === 0 ? <p className="text-sm text-ink-3">No issues have been raised.</p> : <IssuesChart rows={issues} />}
-              </CardBody>
-            </Card>
+              </SectionBody>
+            </Section>
           </div>
 
-          <Card>
-            <CardHeader title="Export" description="Download the underlying records as JSON files, for your own analysis or for an examiner." />
-            <CardBody className="flex flex-wrap gap-2">
+          <Section>
+            <SectionHeader title="Export" description="The underlying records as JSON files, for your own analysis or for an examiner." />
+            <SectionBody className="flex flex-wrap gap-2">
               {EXPORTS.map((item) => (
                 <Button key={item.path} onClick={() => download(item)} loading={exporting === item.path} disabled={exporting !== null && exporting !== item.path}>
-                  {exporting !== item.path && <Download />}
                   {item.label}
                 </Button>
               ))}
-            </CardBody>
-          </Card>
+            </SectionBody>
+          </Section>
         </div>
       )}
     </Page>

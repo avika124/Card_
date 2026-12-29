@@ -28,13 +28,14 @@ CI runs all four on every push.
 
 ```
 src/
-├── app/             Routes (App.tsx), the page frame (AppShell, Sidebar), the menu (nav.ts),
-│                    access rules (ProtectedRoute)
+├── app/             Routes (App.tsx), the page frame (AppShell, Sidebar), the menu and the tabs
+│                    of Library and Settings (nav.ts, SectionTabs), access rules (ProtectedRoute)
 ├── components/ui/   The design system. Every screen is built from these: Button, Field, Table,
-│                    Dialog, Tabs, Badge, Callout, EmptyState, StatTile, SegmentedBar…
-├── components/      Pieces shared by features, such as the status and severity chips
+│                    Dialog, Tabs, Section, Callout, EmptyState, SegmentedBar…
+├── components/      Pieces shared by features, such as status and risk shown as coloured words
 ├── features/        One folder per area. Each has an api.ts (its server calls) and its pages
 │   ├── auth/  dashboard/  submissions/  pricing/  knowledge/  reports/  admin/  notifications/
+│   │                (knowledge/ is shown as "Library" at /library, admin/ as "Settings" at /settings)
 ├── lib/             api/client.ts (the only place that calls fetch), api/types.ts (the shapes the
 │                    backend returns), auth, formatting
 ├── styles/index.css Design tokens (colours, type scale, radii, shadows) as Tailwind theme values

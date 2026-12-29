@@ -5,14 +5,16 @@ import { RiskText, StatusText } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { ErrorState, Skeleton } from "@/components/ui/feedback";
 import { Page } from "@/components/ui/layout";
+import { Section, SectionHeader, textLink as link } from "@/components/ui/section";
 import { useSubmissions } from "@/features/submissions/api";
-import { byUrgency } from "@/features/submissions/logic";
-import type { FindingCounts, SubmissionSummary } from "@/lib/api/types";
+import { byUrgency, findingCountsText } from "@/features/submissions/logic";
+import type { SubmissionSummary } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
 import { CHANNEL_LABEL, formatRelative, humanize, plural } from "@/lib/format";
 
+import { SetupChecklist } from "./SetupChecklist";
+
 const NONE: SubmissionSummary[] = [];
-const link = "font-medium text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-brand-700";
 
 /** "Freedom Unlimited · Email": what the document is for and where it will appear. */
 function where(row: SubmissionSummary): string {
@@ -20,21 +22,12 @@ function where(row: SubmissionSummary): string {
   return parts.filter(Boolean).join(" · ");
 }
 
-function openFindings(counts: FindingCounts | undefined): string {
-  if (!counts) return "";
-  const levels = (["high", "medium", "low"] as const).filter((level) => counts[level] > 0);
-  return levels.map((level) => `${counts[level]} ${level}`).join(", ");
-}
-
-function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+function Part({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section className="mt-10">
-      <div className="flex items-baseline justify-between gap-4 border-b border-ink pb-2">
-        <h2 className="font-serif text-lg font-semibold text-ink">{title}</h2>
-        {aside && <div className="text-13">{aside}</div>}
-      </div>
+    <Section className="mt-10">
+      <SectionHeader title={title} actions={aside} />
       {children}
-    </section>
+    </Section>
   );
 }
 
@@ -96,7 +89,7 @@ function ReviewerDashboard({ rows }: { rows: SubmissionSummary[] }) {
       </p>
 
       {waiting.length > 0 && (
-        <Section
+        <Part
           title="Waiting for you"
           aside={
             <Link to="/queue" className={link}>
@@ -118,17 +111,17 @@ function ReviewerDashboard({ rows }: { rows: SubmissionSummary[] }) {
                 right={<RiskText risk={row.overall_risk} />}
                 note={
                   <>
-                    {openFindings(row.finding_counts) || "No open findings"} · {formatRelative(row.submitted_at)}
+                    {findingCountsText(row.finding_counts) || "No open findings"} · {formatRelative(row.submitted_at)}
                   </>
                 }
               />
             ))}
           </ul>
-        </Section>
+        </Part>
       )}
 
       {decided.length > 0 && (
-        <Section
+        <Part
           title="Decided recently"
           aside={
             <Link to="/submissions?status=decided" className={link}>
@@ -151,7 +144,7 @@ function ReviewerDashboard({ rows }: { rows: SubmissionSummary[] }) {
               />
             ))}
           </ul>
-        </Section>
+        </Part>
       )}
     </>
   );
@@ -200,19 +193,19 @@ function SubmitterDashboard({ rows }: { rows: SubmissionSummary[] }) {
       </p>
 
       {attention.length > 0 && (
-        <Section title="Needs your attention">
+        <Part title="Needs your attention">
           {list(attention, "Documents that need your attention", (row) =>
             row.status === "failed" ? "The analysis did not finish. Submit it again." : "Open it to read the reviewer\u2019s notes.",
           )}
-        </Section>
+        </Part>
       )}
       {open.length > 0 && (
-        <Section title="With the reviewers">
+        <Part title="With the reviewers">
           {list(open, "Documents with the reviewers", (row) => `Submitted ${formatRelative(row.submitted_at)}`)}
-        </Section>
+        </Part>
       )}
       {approved.length > 0 && (
-        <Section
+        <Part
           title="Approved"
           aside={
             approved.length > 5 && (
@@ -223,7 +216,7 @@ function SubmitterDashboard({ rows }: { rows: SubmissionSummary[] }) {
           }
         >
           {list(approved.slice(0, 5), "Approved documents", (row) => `Approved ${formatRelative(row.reviewed_at)}`)}
-        </Section>
+        </Part>
       )}
     </>
   );
@@ -249,7 +242,10 @@ export default function DashboardPage() {
       ) : submissions.isError ? (
         <ErrorState what="your documents" error={submissions.error} onRetry={() => submissions.refetch()} />
       ) : isReviewer ? (
-        <ReviewerDashboard rows={rows} />
+        <>
+          <ReviewerDashboard rows={rows} />
+          <SetupChecklist hasSubmissions={rows.length > 0} />
+        </>
       ) : (
         <SubmitterDashboard rows={rows} />
       )}
