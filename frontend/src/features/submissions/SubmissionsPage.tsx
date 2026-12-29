@@ -88,7 +88,7 @@ export default function SubmissionsPage() {
           />
           <div className="flex w-full flex-wrap items-center gap-4 sm:w-auto">
             {isReviewer && (
-              <label className="inline-flex items-center gap-2 text-13 text-ink-2">
+              <label className="inline-flex items-center gap-2 text-xs text-ink-2">
                 <Checkbox checked={mineOnly} onChange={(event) => update({ mine: event.target.checked ? "1" : null })} />
                 Submitted by me
               </label>

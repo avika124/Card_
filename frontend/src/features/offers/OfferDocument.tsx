@@ -37,7 +37,7 @@ function RatesTable({ blocks }: { blocks: OfferBlock[] }) {
                 )}
                 {newParent && (
                   <tr>
-                    <th colSpan={2} scope="colgroup" className="border border-line-strong px-3 py-1.5 font-sans text-13 font-semibold text-ink-2">
+                    <th colSpan={2} scope="colgroup" className="border border-line-strong px-3 py-1.5 font-sans text-xs font-semibold text-ink-2">
                       {block.parent}
                     </th>
                   </tr>
@@ -64,10 +64,10 @@ export function OfferDocument({ document, className }: { document: Doc; classNam
   return (
     <article aria-label="The offer as it will read" className={cn("border border-line bg-surface px-6 py-6 font-serif text-ink", className)}>
       <p className="text-xl font-semibold">{document.name || "Untitled card"}</p>
-      <p className="font-sans text-13 text-ink-3">{document.issuer}</p>
+      <p className="font-sans text-xs text-ink-3">{document.issuer}</p>
       {document.sections.map((section) => (
         <section key={section.key} className="mt-6">
-          {section.key !== "letter" && section.key !== "below" && <h3 className="mb-3 font-sans text-13 font-semibold tracking-wide text-ink-3 uppercase">{section.title}</h3>}
+          {section.key !== "letter" && section.key !== "below" && <h3 className="mb-3 font-sans text-xs font-semibold tracking-wide text-ink-3 uppercase">{section.title}</h3>}
           {section.key === "table" ? (
             <RatesTable blocks={section.blocks} />
           ) : (
@@ -75,7 +75,7 @@ export function OfferDocument({ document, className }: { document: Doc; classNam
               {section.blocks.map((block) => (
                 <p key={block.key} className={cn("text-[1.0625rem] leading-[1.7]", block.key === "headline" && "text-2xl leading-snug font-semibold", section.key === "notices" && "text-[0.9375rem]")}>
                   <Body block={block} />
-                  {SOURCE_NOTE[block.source] && block.text && <span className="ml-2 font-sans text-xs whitespace-nowrap text-ink-3">{SOURCE_NOTE[block.source]}</span>}
+                  {SOURCE_NOTE[block.source] && block.text && <span className="ml-2 font-sans text-2xs whitespace-nowrap text-ink-3">{SOURCE_NOTE[block.source]}</span>}
                 </p>
               ))}
             </div>

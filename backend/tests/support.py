@@ -157,7 +157,7 @@ COMPLIANCE_REPLY = {
          "regulatory_citation": "12 USC 5531", "excerpt": "best card", "recommendation": "r1"},
         {"regulation": "TILA / Reg Z / CARD Act", "severity": "high", "issue": "APR missing",
          "detail": "d2", "regulatory_citation": "12 CFR 1026.16(b)", "excerpt": "0% intro",
-         "recommendation": "r2"},
+         "recommendation": "r2", "suggested_wording": "0% intro APR for 12 months, then [standard purchase APR]"},
         {"regulation": "UDAAP", "severity": "medium", "issue": "Fine print", "detail": "d3",
          "regulatory_citation": "12 USC 5536", "excerpt": "terms apply", "recommendation": "r3"},
     ],

@@ -63,6 +63,7 @@ export default function App() {
                   <Route path="submissions" element={<SubmissionsPage />} />
                   <Route path="submissions/:id" element={<SubmissionDetailPage />} />
                   <Route path="queue" element={<ProtectedRoute roles={REVIEWER_ROLES}><QueuePage /></ProtectedRoute>} />
+                  <Route path="queue/:id" element={<ProtectedRoute roles={REVIEWER_ROLES}><QueuePage /></ProtectedRoute>} />
                   <Route path="reports" element={<ProtectedRoute roles={REVIEWER_ROLES}><ReportsPage /></ProtectedRoute>} />
                   <Route path="pricing/check" element={<ProtectedRoute roles={REVIEWER_ROLES}><PricingCheckPage /></ProtectedRoute>} />
                   <Route path="offers" element={<OffersPage />} />

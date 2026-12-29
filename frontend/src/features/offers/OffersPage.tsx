@@ -159,7 +159,7 @@ export default function OffersPage() {
         </Table>
       )}
 
-      {options.data && <p className="mt-8 max-w-3xl border-l-2 border-line-strong pl-3 text-13 text-ink-3">{options.data.note}</p>}
+      {options.data && <p className="mt-8 max-w-3xl border-l-2 border-line-strong pl-3 text-xs text-ink-3">{options.data.note}</p>}
       <NewOfferDialog open={starting} onClose={() => setStarting(false)} options={options.data} />
     </Page>
   );

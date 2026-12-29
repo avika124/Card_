@@ -96,7 +96,7 @@ function AddDocumentDialog({ open, onClose, docTypes }: { open: boolean; onClose
           <TabPanel value="file">
             <FileDrop file={file} onChange={setFile} accept=".pdf,.docx,.txt,.md" hint="PDF, Word (.docx) or plain text, up to 10 MB" />
             {attempted && kind === "file" && problems.content && (
-              <p className="mt-1.5 text-13 text-danger-700" role="alert">
+              <p className="mt-1.5 text-xs text-danger-700" role="alert">
                 {problems.content}
               </p>
             )}
@@ -205,7 +205,7 @@ export default function CompanyMemoryPage() {
         <ErrorState what="company memory" error={documents.error} onRetry={() => documents.refetch()} />
       ) : rows.length === 0 ? (
         <EmptyState
-          className="border-t border-ink"
+          className="border-t border-line"
           title="Company memory is empty"
           description="Add things the company has already sent out, such as past campaigns, disclosures and scripts, so new documents can be checked for contradictions."
           action={
@@ -252,7 +252,7 @@ export default function CompanyMemoryPage() {
                 <Td className="hidden @4xl:table-cell">{row.version || <span className="text-ink-3">—</span>}</Td>
                 {isReviewer && (
                   <Td className="text-right">
-                    <button type="button" className={cn(textLink, "text-13 text-danger-700 decoration-danger-200 hover:decoration-danger-700")} aria-label={`Remove ${row.source}`} onClick={() => setRemoving(row.source)}>
+                    <button type="button" className={cn(textLink, "text-xs text-danger-700 decoration-danger-200 hover:decoration-danger-700")} aria-label={`Remove ${row.source}`} onClick={() => setRemoving(row.source)}>
                       Remove
                     </button>
                   </Td>

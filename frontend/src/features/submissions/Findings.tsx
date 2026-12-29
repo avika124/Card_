@@ -5,19 +5,19 @@ import { ConfirmDialog } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
 import type { Conflict, Finding, RegulationCatalog, Severity } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
-import { humanize, plural } from "@/lib/format";
+import { humanize } from "@/lib/format";
 
 import { useMarkFalsePositive } from "./api";
+import { NumberMark } from "./DocumentPane";
+import { openFindings } from "./logic";
 
-const ORDER: Record<Severity, number> = { high: 0, medium: 1, low: 2, pass: 3 };
+const action = "text-xs font-medium text-brand-700 underline decoration-brand-200 underline-offset-2 hover:decoration-brand-700";
+const quiet = "text-ink-2 decoration-line-strong hover:decoration-ink";
 
-const action =
-  "rounded-sm text-13 font-medium text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-brand-700";
-
-async function copy(text: string) {
+async function copy(text: string, what: string) {
   try {
     await navigator.clipboard.writeText(text);
-    toast.success("Copied", "The suggested fix is on your clipboard.");
+    toast.success("Copied", `${what} is on your clipboard.`);
   } catch {
     toast.error("Could not copy", "Select the text and copy it by hand.");
   }
@@ -35,29 +35,65 @@ function regulationLabel(catalog: RegulationCatalog | undefined, value: string):
 /** One of the labelled parts of a finding: why it matters, how to fix it. */
 function Part({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="mt-3">
-      <h4 className="text-13 font-semibold text-ink">{label}</h4>
-      <div className="mt-0.5 text-sm leading-relaxed text-ink-2">{children}</div>
+    <div className="mt-2.5">
+      <h4 className="text-xs font-semibold text-ink">{label}</h4>
+      <div className="mt-0.5 text-sm text-ink-2">{children}</div>
     </div>
   );
 }
 
 function Quoted({ children }: { children: ReactNode }) {
-  return <blockquote className="mt-2 border-l-2 border-line-strong pl-3 font-serif text-base text-ink-2">{children}</blockquote>;
+  return <blockquote className="border-l-2 border-line-strong pl-2.5 font-serif text-base text-ink-2">{children}</blockquote>;
 }
 
-/** The frame of one finding or contradiction; `selected` marks the one whose wording is shown in the document. */
-function Item({ id, selected, setAside, children }: { id: string; selected: boolean; setAside: boolean; children: ReactNode }) {
+function Rule({ citation }: { citation: string }) {
   return (
-    <li
-      id={id}
-      className={cn(
-        "scroll-mt-24 border-b border-line px-4 py-5 transition-colors",
-        selected && "bg-surface shadow-[inset_3px_0_0_var(--color-ink)]",
-        setAside && "py-3",
-      )}
-    >
-      {children}
+    <p className="mt-1 text-xs text-ink-3">
+      Rule <span className="font-mono text-ink-2">{citation}</span>
+    </p>
+  );
+}
+
+interface ItemProps {
+  id: string;
+  number: number;
+  severity: Exclude<Severity, "pass">;
+  title: string;
+  /** The line under the title: the regulation, or the kind of contradiction. */
+  under: ReactNode;
+  selected: boolean;
+  onSelect: () => void;
+  children: ReactNode;
+}
+
+/** One numbered finding or contradiction. Only the chosen one is opened out; the rest stay one line each. */
+function Item({ id, number, severity, title, under, selected, onSelect, children }: ItemProps) {
+  return (
+    <li id={`finding-${id}`} className={cn("scroll-mt-2 border-b border-line", selected && "bg-brand-50/60 shadow-[inset_3px_0_0_var(--color-brand-600)]")}>
+      <h3>
+        <button
+          type="button"
+          aria-expanded={selected}
+          onClick={onSelect}
+          className={cn("flex w-full items-start gap-2.5 px-3 py-2.5 text-left -outline-offset-2", !selected && "hover:bg-sunken")}
+        >
+          <NumberMark number={number} severity={severity} className="mt-px" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-ink">{title}</span>
+            <span className="mt-0.5 block text-xs font-normal text-ink-3">{under}</span>
+          </span>
+        </button>
+      </h3>
+      {selected && <div className="pr-3 pb-3 pl-[2.375rem]">{children}</div>}
+    </li>
+  );
+}
+
+function SetAside({ what, title }: { what: string; title: string }) {
+  return (
+    <li className="border-b border-line px-3 py-2 pl-[2.375rem]">
+      <p className="text-xs text-ink-3">{what}</p>
+      <p className="text-sm text-ink-3 line-through">{title}</p>
     </li>
   );
 }
@@ -70,99 +106,101 @@ export interface FindingsProps {
   canReview: boolean;
   /** The findings whose wording was found in the document. */
   located: Set<string>;
-  /** The finding currently shown in the document. */
+  /** The number each open finding carries, here and in the document. */
+  numbers: Record<string, number>;
+  /** The finding that is opened out. */
   selected: string | null;
+  onSelect: (id: string) => void;
+  /** Take the reader to the wording in the document. */
   onShow: (id: string) => void;
 }
 
-export function FindingsList({ submissionId, findings, regulations, canReview, located, selected, onShow }: FindingsProps) {
+export function FindingsList({ submissionId, findings, regulations, canReview, located, numbers, selected, onSelect, onShow }: FindingsProps) {
   const [confirming, setConfirming] = useState<Finding | null>(null);
   const flag = useMarkFalsePositive(submissionId);
   const regulation = (finding: Finding) => regulationLabel(regulations, finding.regulation);
 
-  const issues = findings.filter((finding) => finding.severity !== "pass" && !finding.is_false_positive).sort((a, b) => ORDER[a.severity] - ORDER[b.severity]);
+  const issues = openFindings(findings);
   const setAside = findings.filter((finding) => finding.severity !== "pass" && finding.is_false_positive);
-  const passed = findings.filter((finding) => finding.severity === "pass");
 
   return (
     <>
       {issues.length === 0 ? (
-        <p className="border-b border-line px-4 py-5 text-sm text-ink-2">
+        <p className="border-b border-line px-3 py-4 text-sm text-ink-2">
           {findings.length === 0
             ? "The analysis raised nothing against the regulations checked. A reviewer should still read the document."
             : "Nothing is open against the regulations checked."}
         </p>
       ) : (
         <ul aria-label="Open findings">
-          {issues.map((finding) => (
-            <Item key={finding.id} id={`finding-${finding.id}`} selected={selected === finding.id} setAside={false}>
-              <p className="text-13 text-ink-3">
-                <SeverityText severity={finding.severity} /> · {regulation(finding)}
-              </p>
-              <h3 tabIndex={-1} className="mt-1 text-base font-semibold text-ink focus-visible:outline-none">
-                {finding.issue}
-              </h3>
-              {finding.excerpt && <Quoted>&ldquo;{finding.excerpt.replace(/^["\u201c]+|["\u201d]+$/g, "")}&rdquo;</Quoted>}
-              {finding.detail && (
-                <Part label="Why it matters">
-                  {finding.detail}
-                  {finding.regulatory_citation && <span className="mt-1 block text-13 text-ink-3">Rule: {finding.regulatory_citation}</span>}
-                </Part>
-              )}
-              {!finding.detail && finding.regulatory_citation && <p className="mt-2 text-13 text-ink-3">Rule: {finding.regulatory_citation}</p>}
-              {finding.recommendation && <Part label="How to fix it">{finding.recommendation}</Part>}
-              <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
-                {located.has(finding.id) && (
-                  <button type="button" className={action} onClick={() => onShow(finding.id)}>
-                    Show in the document
-                  </button>
+          {issues.map((finding) => {
+            const wording = finding.suggested_wording?.trim();
+            return (
+              <Item
+                key={finding.id}
+                id={finding.id}
+                number={numbers[finding.id] ?? 0}
+                severity={finding.severity as Exclude<Severity, "pass">}
+                title={finding.issue}
+                under={
+                  <>
+                    <SeverityText severity={finding.severity} /> · {regulation(finding)}
+                  </>
+                }
+                selected={selected === finding.id}
+                onSelect={() => onSelect(finding.id)}
+              >
+                {finding.excerpt && <Quoted>&ldquo;{finding.excerpt.replace(/^["\u201c]+|["\u201d]+$/g, "")}&rdquo;</Quoted>}
+                {finding.detail ? (
+                  <Part label="Why it matters">
+                    {finding.detail}
+                    {finding.regulatory_citation && <Rule citation={finding.regulatory_citation} />}
+                  </Part>
+                ) : (
+                  finding.regulatory_citation && <Rule citation={finding.regulatory_citation} />
                 )}
-                {finding.recommendation && (
-                  <button type="button" className={action} onClick={() => void copy(finding.recommendation)}>
-                    Copy the fix
-                  </button>
+                {finding.recommendation && <Part label="How to fix it">{finding.recommendation}</Part>}
+                {wording && (
+                  <div className="mt-2.5 border border-line bg-surface">
+                    <div className="flex items-center justify-between gap-3 border-b border-line bg-sunken px-2.5 py-1">
+                      <h4 className="text-xs font-semibold text-ink">Suggested wording</h4>
+                      <button type="button" className={action} onClick={() => void copy(wording, "The suggested wording")}>
+                        Copy wording
+                      </button>
+                    </div>
+                    <p className="px-2.5 py-2 font-serif text-base text-ink">{wording}</p>
+                    <p className="border-t border-line px-2.5 py-1 text-2xs text-ink-3">A draft from the analysis. Check it, and fill in anything in [brackets], before it is used.</p>
+                  </div>
                 )}
-                {canReview && (
-                  <button type="button" className={cn(action, "text-ink-2 decoration-line-strong hover:decoration-ink")} onClick={() => setConfirming(finding)}>
-                    Not an issue
-                  </button>
-                )}
-              </p>
-            </Item>
-          ))}
+                <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
+                  {located.has(finding.id) && (
+                    <button type="button" className={action} onClick={() => onShow(finding.id)}>
+                      Show in the document
+                    </button>
+                  )}
+                  {finding.recommendation && !wording && (
+                    <button type="button" className={action} onClick={() => void copy(finding.recommendation, "The suggested fix")}>
+                      Copy the fix
+                    </button>
+                  )}
+                  {canReview && (
+                    <button type="button" className={cn(action, quiet)} onClick={() => setConfirming(finding)}>
+                      Not an issue
+                    </button>
+                  )}
+                </p>
+              </Item>
+            );
+          })}
         </ul>
       )}
 
       {setAside.length > 0 && (
         <ul aria-label="Findings set aside">
           {setAside.map((finding) => (
-            <Item key={finding.id} id={`finding-${finding.id}`} selected={false} setAside>
-              <p className="text-13 text-ink-3">Set aside as not an issue · {regulation(finding)}</p>
-              <h3 className="mt-0.5 text-sm text-ink-3 line-through">{finding.issue}</h3>
-            </Item>
+            <SetAside key={finding.id} what={`Set aside as not an issue · ${regulation(finding)}`} title={finding.issue} />
           ))}
         </ul>
-      )}
-
-      {passed.length > 0 && (
-        <details className="group border-b border-line px-4 py-3">
-          <summary className="rounded-sm text-sm font-medium text-ink-2 hover:text-ink">
-            {plural(passed.length, "check")} passed
-            <span className="font-normal text-ink-3"> · show</span>
-          </summary>
-          <ul className="mt-2 space-y-3 pb-2">
-            {passed.map((finding) => (
-              <li key={finding.id} className="text-sm">
-                <p className="text-13 text-ink-3">
-                  <SeverityText severity="pass" /> · {regulation(finding)}
-                </p>
-                <p className="mt-0.5 font-medium text-ink">{finding.issue}</p>
-                {finding.detail && <p className="mt-0.5 text-ink-2">{finding.detail}</p>}
-                {finding.regulatory_citation && <p className="mt-0.5 text-13 text-ink-3">Rule: {finding.regulatory_citation}</p>}
-              </li>
-            ))}
-          </ul>
-        </details>
       )}
 
       <ConfirmDialog
@@ -195,72 +233,105 @@ export function FindingsList({ submissionId, findings, regulations, canReview, l
   );
 }
 
+/** The checks the document passed. Listed apart, so they are never mistaken for issues. */
+export function PassedList({ findings, regulations }: { findings: Finding[]; regulations: RegulationCatalog | undefined }) {
+  const passed = findings.filter((finding) => finding.severity === "pass");
+  if (passed.length === 0) return <p className="px-3 py-4 text-sm text-ink-2">No check was recorded as passed.</p>;
+  return (
+    <ul aria-label="Checks passed">
+      {passed.map((finding) => (
+        <li key={finding.id} className="border-b border-line px-3 py-2.5">
+          <p className="text-sm font-medium text-ink">{finding.issue}</p>
+          <p className="mt-0.5 text-xs text-ink-3">
+            <SeverityText severity="pass" /> · {regulationLabel(regulations, finding.regulation)}
+          </p>
+          {finding.detail && <p className="mt-1 text-sm text-ink-2">{finding.detail}</p>}
+          {finding.regulatory_citation && <Rule citation={finding.regulatory_citation} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export interface ConflictsProps {
   submissionId: string;
   conflicts: Conflict[];
   canReview: boolean;
   located: Set<string>;
+  numbers: Record<string, number>;
   selected: string | null;
+  onSelect: (id: string) => void;
   onShow: (id: string) => void;
 }
 
 /** Statements in this document that contradict what the company has said before. */
-export function ConflictsList({ submissionId, conflicts, canReview, located, selected, onShow }: ConflictsProps) {
+export function ConflictsList({ submissionId, conflicts, canReview, located, numbers, selected, onSelect, onShow }: ConflictsProps) {
   const [confirming, setConfirming] = useState<Conflict | null>(null);
   const flag = useMarkFalsePositive(submissionId);
+  const open = conflicts.filter((conflict) => !conflict.is_false_positive);
+  const setAside = conflicts.filter((conflict) => conflict.is_false_positive);
 
   return (
     <>
-      <ul aria-label="Contradictions with earlier communications">
-        {conflicts.map((conflict) =>
-          conflict.is_false_positive ? (
-            <Item key={conflict.id} id={`finding-${conflict.id}`} selected={false} setAside>
-              <p className="text-13 text-ink-3">Set aside as not a conflict</p>
-              <h3 className="mt-0.5 text-sm text-ink-3 line-through">{conflict.title}</h3>
-            </Item>
-          ) : (
-            <Item key={conflict.id} id={`finding-${conflict.id}`} selected={selected === conflict.id} setAside={false}>
-              <p className="text-13 text-ink-3">
-                <SeverityText severity={conflict.severity} />
-                {conflict.category && ` · ${humanize(conflict.category)}`}
-              </p>
-              <h3 tabIndex={-1} className="mt-1 text-base font-semibold text-ink focus-visible:outline-none">
-                {conflict.title}
-              </h3>
-              <div className="mt-1 grid gap-x-6 sm:grid-cols-2">
-                <div>
-                  <h4 className="mt-3 text-13 font-semibold text-ink">This document says</h4>
-                  <Quoted>{conflict.new_doc_says}</Quoted>
-                </div>
-                <div>
-                  <h4 className="mt-3 text-13 font-semibold text-ink">Earlier, the company said</h4>
-                  <Quoted>{conflict.prior_says}</Quoted>
-                  {conflict.prior_source && <p className="mt-1 pl-3 text-13 text-ink-3">Source: {conflict.prior_source}</p>}
-                </div>
+      {open.length === 0 ? (
+        <p className="border-b border-line px-3 py-4 text-sm text-ink-2">Nothing contradicts earlier communications.</p>
+      ) : (
+        <ul aria-label="Contradictions with earlier communications">
+          {open.map((conflict) => (
+            <Item
+              key={conflict.id}
+              id={conflict.id}
+              number={numbers[conflict.id] ?? 0}
+              severity={conflict.severity}
+              title={conflict.title}
+              under={
+                <>
+                  <SeverityText severity={conflict.severity} />
+                  {conflict.category && ` · ${humanize(conflict.category)}`}
+                </>
+              }
+              selected={selected === conflict.id}
+              onSelect={() => onSelect(conflict.id)}
+            >
+              <h4 className="text-xs font-semibold text-ink">This document says</h4>
+              <div className="mt-1">
+                <Quoted>{conflict.new_doc_says}</Quoted>
               </div>
+              <h4 className="mt-2.5 text-xs font-semibold text-ink">Earlier, the company said</h4>
+              <div className="mt-1">
+                <Quoted>{conflict.prior_says}</Quoted>
+              </div>
+              {conflict.prior_source && <p className="mt-1 text-xs text-ink-3">Source: {conflict.prior_source}</p>}
               {conflict.explanation && <Part label="Why it matters">{conflict.explanation}</Part>}
               {conflict.recommendation && <Part label="How to fix it">{conflict.recommendation}</Part>}
-              <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+              <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
                 {located.has(conflict.id) && (
                   <button type="button" className={action} onClick={() => onShow(conflict.id)}>
                     Show in the document
                   </button>
                 )}
                 {conflict.recommendation && (
-                  <button type="button" className={action} onClick={() => void copy(conflict.recommendation)}>
+                  <button type="button" className={action} onClick={() => void copy(conflict.recommendation, "The suggested fix")}>
                     Copy the fix
                   </button>
                 )}
                 {canReview && (
-                  <button type="button" className={cn(action, "text-ink-2 decoration-line-strong hover:decoration-ink")} onClick={() => setConfirming(conflict)}>
+                  <button type="button" className={cn(action, quiet)} onClick={() => setConfirming(conflict)}>
                     Not a conflict
                   </button>
                 )}
               </p>
             </Item>
-          ),
-        )}
-      </ul>
+          ))}
+        </ul>
+      )}
+      {setAside.length > 0 && (
+        <ul aria-label="Contradictions set aside">
+          {setAside.map((conflict) => (
+            <SetAside key={conflict.id} what="Set aside as not a conflict" title={conflict.title} />
+          ))}
+        </ul>
+      )}
       <ConfirmDialog
         open={confirming !== null}
         onOpenChange={(open) => !open && setConfirming(null)}

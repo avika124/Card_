@@ -130,7 +130,7 @@ export default function SubmitPage() {
           <TabPanel value="file">
             <FileDrop file={file} onChange={setFile} accept=".pdf,.docx,.txt" hint="PDF, Word (.docx) or plain text, up to 10 MB" />
             {show(source === "file" ? problems.content : "") && (
-              <p className="mt-1.5 text-13 text-danger-700" role="alert">
+              <p className="mt-1.5 text-xs text-danger-700" role="alert">
                 {problems.content}
               </p>
             )}
@@ -188,7 +188,7 @@ export default function SubmitPage() {
 
           <div id="what-is-checked" hidden={!choosing} className="mt-5">
             <fieldset>
-              <legend className="flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-13 font-semibold text-ink">
+              <legend className="flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs font-semibold text-ink">
                 Regulations
                 <span className="flex gap-4 font-normal">
                   <button type="button" className={textLink} onClick={() => setSelected(new Set(ids))} disabled={everything}>
@@ -205,13 +205,13 @@ export default function SubmitPage() {
                     <Checkbox className="mt-0.5" checked={chosen.has(id)} onChange={(event) => toggle(id, event.target.checked)} />
                     <span className="min-w-0">
                       <span className="block text-sm font-medium text-ink">{regulation.label}</span>
-                      <span className="block text-13 text-ink-3">{regulation.description}</span>
+                      <span className="block text-xs text-ink-3">{regulation.description}</span>
                     </span>
                   </label>
                 ))}
               </div>
               {show(problems.regulations) && (
-                <p className="mt-2 text-13 text-danger-700" role="alert">
+                <p className="mt-2 text-xs text-danger-700" role="alert">
                   {problems.regulations}
                 </p>
               )}
@@ -245,7 +245,7 @@ export default function SubmitPage() {
           <Button type="submit" variant="primary" size="lg" loading={submit.isPending}>
             Submit for analysis
           </Button>
-          <p className="mt-3 max-w-2xl text-13 text-ink-3">
+          <p className="mt-3 max-w-2xl text-xs text-ink-3">
             Usually takes one to two minutes; you can leave the page while it runs. A reviewer in Compliance or Legal then
             makes the decision. The analysis supports their judgement and is not legal advice.
           </p>

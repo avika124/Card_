@@ -122,7 +122,7 @@ def _table_header_row(table, headers: list[str]):
 
 def _finding_row(table, num: str, pri: str, regulation: str,
                  severity: str, issue: str, detail: str,
-                 excerpt: str, recommendation: str):
+                 excerpt: str, recommendation: str, suggested_wording: str = ""):
     row = table.add_row()
     cells = row.cells
     bg = SEVERITY_BG.get(severity, BG_UNCHANGED)
@@ -179,6 +179,15 @@ def _finding_row(table, num: str, pri: str, regulation: str,
         _set_font(r, size=8, bold=True, color=GREEN)
         r2 = p4.add_run(recommendation)
         _set_font(r2, size=8, color=GREEN)
+
+    if suggested_wording:
+        p5 = cells[3].add_paragraph()
+        p5.paragraph_format.space_before = Pt(4)
+        p5.paragraph_format.space_after = Pt(2)
+        r = p5.add_run("Suggested wording (draft, check before use): ")
+        _set_font(r, size=8, bold=True)
+        r2 = p5.add_run(f'"{suggested_wording}"')
+        _set_font(r2, size=8, italic=True)
 
 
 # ── Main generator ────────────────────────────────────────────────────────────
@@ -312,6 +321,7 @@ def generate_compliance_docx(
             detail=f.get("detail", ""),
             excerpt=f.get("excerpt", ""),
             recommendation=f.get("recommendation", ""),
+            suggested_wording=f.get("suggested_wording") or "",
         )
 
     doc.add_paragraph()

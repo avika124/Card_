@@ -7,24 +7,24 @@ import { cn } from "@/lib/cn";
 import { Spinner } from "./spinner";
 
 const button = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap transition-colors select-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-colors select-none disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        primary: "bg-ink text-white hover:bg-ink-2 active:bg-ink",
+        primary: "bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800",
         secondary:
-          "border border-line-strong bg-surface text-ink hover:bg-neutral-50 active:bg-neutral-100",
+          "border border-line-strong bg-surface text-ink hover:bg-sunken active:bg-neutral-200",
         ghost: "text-ink-2 hover:bg-neutral-100 hover:text-ink active:bg-neutral-200",
         danger: "bg-danger-600 text-white hover:bg-danger-700",
         "danger-ghost": "text-danger-700 hover:bg-danger-50 active:bg-danger-100",
-        link: "h-auto rounded-sm p-0 text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-brand-700",
+        link: "h-auto p-0 text-brand-700 underline decoration-brand-200 underline-offset-2 hover:decoration-brand-700",
       },
       size: {
-        sm: "h-8 px-3 text-13",
-        md: "h-9 px-3.5 text-sm",
-        lg: "h-11 px-5 text-sm",
-        icon: "size-9",
-        "icon-sm": "size-8",
+        sm: "h-7 px-2.5 text-xs",
+        md: "h-8 px-3 text-sm",
+        lg: "h-10 px-4 text-sm",
+        icon: "size-8",
+        "icon-sm": "size-7",
       },
     },
     compoundVariants: [{ variant: "link", class: "h-auto px-0" }],

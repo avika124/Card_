@@ -31,7 +31,7 @@ function FigureInput({ before, after, className, ...props }: ComponentProps<"inp
     <div className="relative">
       {before && <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-ink-3">{before}</span>}
       <Input inputMode="decimal" autoComplete="off" className={cn("tabular", before && "pl-7", after && "pr-16", className)} {...props} />
-      {after && <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-13 text-ink-3">{after}</span>}
+      {after && <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-ink-3">{after}</span>}
     </div>
   );
 }
@@ -99,7 +99,7 @@ function WordingChoice({ choice, chosen, onChoose }: { choice: OfferChoice; chos
             />
             <span className="min-w-0">
               <span className="block font-serif text-base leading-relaxed text-ink">{option.text}</span>
-              <span className="mt-0.5 block text-13 text-ink-3">
+              <span className="mt-0.5 block text-xs text-ink-3">
                 {option.source === "house" ? "Your organisation’s approved wording" : usage(option.usage) || option.label}
               </span>
             </span>
@@ -432,7 +432,7 @@ function Builder({ initial, options }: { initial: OfferView; options: OfferOptio
               Sending puts the offer in the review queue as a document. The AI review reads the whole draft for misleading language and compares it with your earlier
               communications, then a reviewer decides. It cannot be changed while it is with the reviewers, and every export is marked as a draft until it is approved.
             </p>
-            <p className="mt-3 max-w-3xl border-l-2 border-line-strong pl-3 text-13 text-ink-3">{options.note}</p>
+            <p className="mt-3 max-w-3xl border-l-2 border-line-strong pl-3 text-xs text-ink-3">{options.note}</p>
             {submit.isError && (
               <Callout tone="danger" className="mt-4">
                 {submit.error.message}
@@ -468,7 +468,7 @@ function Builder({ initial, options }: { initial: OfferView; options: OfferOptio
         }
       />
 
-      <nav aria-label="Steps" className="mb-8 border-b border-ink">
+      <nav aria-label="Steps" className="mb-5 border-b border-line">
         <ol className="flex flex-wrap gap-x-6 gap-y-1">
           {STEPS.map((label, index) => (
             <li key={label}>
@@ -478,10 +478,10 @@ function Builder({ initial, options }: { initial: OfferView; options: OfferOptio
                 onClick={() => go(index)}
                 className={cn(
                   "-mb-px inline-flex h-9 items-center gap-2 border-b-2 text-sm transition-colors",
-                  index === step ? "border-ink font-semibold text-ink" : "border-transparent text-ink-2 hover:text-ink",
+                  index === step ? "border-brand-600 font-semibold text-ink" : "border-transparent text-ink-2 hover:text-ink",
                 )}
               >
-                <span className="tabular text-13 text-ink-3">{index + 1}</span>
+                <span className="tabular text-xs text-ink-3">{index + 1}</span>
                 {label}
               </button>
             </li>
@@ -507,7 +507,7 @@ function Builder({ initial, options }: { initial: OfferView; options: OfferOptio
 
         {step < 3 && (
           <aside aria-label="Checks" className="lg:sticky lg:top-20 lg:self-start">
-            <h2 className="border-b border-ink pb-2 font-serif text-lg font-semibold text-ink">Checks</h2>
+            <h2 className="border-b border-line pb-2 text-base font-semibold text-ink">Checks</h2>
             <p className="mt-3 text-sm text-ink" role="status">
               {saving === "saving" ? "Checking your changes…" : saving === "error" ? "Your last change was not saved." : checksSentence(view.summary)}
             </p>
@@ -523,7 +523,7 @@ function Builder({ initial, options }: { initial: OfferView; options: OfferOptio
                 ))}
               </ul>
             )}
-            <p className="mt-3 text-13 text-ink-3">
+            <p className="mt-3 text-xs text-ink-3">
               {saving === "saved" ? "All changes saved. " : ""}
               <button type="button" className={textLink} onClick={() => go(3)}>
                 See every check and the offer
@@ -638,7 +638,7 @@ function SentOffer({ view, options }: { view: OfferView; options: OfferOptions }
             <CheckList checks={view.checks} groups={options.check_groups} />
           </SectionBody>
         </Section>
-        <p className="max-w-3xl border-l-2 border-line-strong pl-3 text-13 text-ink-3">{options.note}</p>
+        <p className="max-w-3xl border-l-2 border-line-strong pl-3 text-xs text-ink-3">{options.note}</p>
       </div>
     </Page>
   );

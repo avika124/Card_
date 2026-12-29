@@ -80,6 +80,9 @@ def test_submit_returns_at_once_then_analysis_fills_in_findings(client, auth, ll
     first = detail["findings"][0]
     assert first["issue"] == "APR missing" and first["regulatory_citation"] == "12 CFR 1026.16(b)"
     assert first["excerpt"] == "0% intro" and first["recommendation"] == "r2" and not first["is_false_positive"]
+    # Replacement wording is a draft from the model: kept when given, empty when not.
+    assert first["suggested_wording"] == "0% intro APR for 12 months, then [standard purchase APR]"
+    assert [f["suggested_wording"] for f in detail["findings"][1:]] == ["", ""]
     assert detail["conflicts"] == [] and detail["reviews"] == []
 
     assert llm.kinds == ["compliance"]

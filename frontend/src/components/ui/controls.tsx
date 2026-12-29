@@ -17,13 +17,13 @@ interface SearchInputProps extends Omit<ComponentProps<"input">, "onChange" | "v
 export function SearchInput({ value, onChange, label, className, ...props }: SearchInputProps) {
   return (
     <div className={cn("relative", className)}>
-      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
+      <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
       <Input
         type="search"
         aria-label={label}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="pl-9 [&::-webkit-search-cancel-button]:hidden"
+        className="pl-8 [&::-webkit-search-cancel-button]:hidden"
         {...props}
       />
       {value && (
@@ -49,10 +49,10 @@ interface FilterTabsProps<T extends string> {
   className?: string;
 }
 
-/** A row of mutually exclusive filters, each with how many items it holds. Set as words; the chosen one is underlined. */
+/** A row of mutually exclusive filters, each with how many items it holds. The chosen one is underlined in the action colour. */
 export function FilterTabs<T extends string>({ label, value, onChange, options, className }: FilterTabsProps<T>) {
   return (
-    <div role="group" aria-label={label} className={cn("flex flex-wrap gap-x-5 gap-y-1", className)}>
+    <div role="group" aria-label={label} className={cn("flex flex-wrap gap-x-4 gap-y-1", className)}>
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -63,15 +63,59 @@ export function FilterTabs<T extends string>({ label, value, onChange, options, 
             onClick={() => onChange(option.value)}
             className={cn(
               "inline-flex h-8 items-center gap-1.5 border-b-2 text-sm transition-colors",
-              active ? "border-ink font-semibold text-ink" : "border-transparent text-ink-2 hover:text-ink",
+              active ? "border-brand-600 font-semibold text-ink" : "border-transparent text-ink-2 hover:text-ink",
             )}
           >
             {option.label}
-            {option.count !== undefined && <span className="tabular text-13 font-normal text-ink-3">{option.count}</span>}
+            {option.count !== undefined && <span className="tabular font-mono text-2xs font-normal text-ink-3">{option.count}</span>}
           </button>
         );
       })}
     </div>
+  );
+}
+
+interface SegmentedProps<T extends string> {
+  /** What is being switched, for screen readers: "Document view". */
+  label: string;
+  value: T;
+  onChange: (value: T) => void;
+  options: { value: T; label: string; disabled?: boolean }[];
+  className?: string;
+}
+
+/** A small switch between a few views of the same thing. */
+export function Segmented<T extends string>({ label, value, onChange, options, className }: SegmentedProps<T>) {
+  return (
+    <div role="group" aria-label={label} className={cn("inline-flex shrink-0 border border-line-strong", className)}>
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={active}
+            disabled={option.disabled}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              "h-6 border-l border-line-strong px-2.5 text-xs whitespace-nowrap transition-colors -outline-offset-2 first:border-l-0 disabled:cursor-not-allowed disabled:text-ink-disabled",
+              active ? "bg-ink font-medium text-white" : "bg-surface text-ink-2 hover:bg-sunken hover:text-ink",
+            )}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A key on the keyboard, shown beside the thing it does. */
+export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <kbd aria-hidden className={cn("inline-flex h-4 min-w-4 items-center justify-center border border-current px-1 font-mono text-2xs leading-none font-normal opacity-70", className)}>
+      {children}
+    </kbd>
   );
 }
 
@@ -93,7 +137,7 @@ export function Switch({ checked, onCheckedChange, label, description, disabled 
         onCheckedChange={onCheckedChange}
         disabled={disabled}
         aria-describedby={description ? `${id}-description` : undefined}
-        className="mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-neutral-200 transition-colors data-[state=checked]:bg-brand-600 disabled:opacity-50"
+        className="mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-neutral-500 transition-colors data-[state=checked]:bg-brand-600 disabled:opacity-50"
       >
         <RadixSwitch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-white shadow-sm transition-transform data-[state=checked]:translate-x-[18px]" />
       </RadixSwitch.Root>
@@ -102,7 +146,7 @@ export function Switch({ checked, onCheckedChange, label, description, disabled 
           {label}
         </label>
         {description && (
-          <p id={`${id}-description`} className="mt-0.5 text-13 text-ink-3">
+          <p id={`${id}-description`} className="mt-0.5 text-xs text-ink-3">
             {description}
           </p>
         )}
@@ -136,10 +180,10 @@ export function FileDrop({ file, onChange, accept, hint, label = "Document file"
 
   if (file) {
     return (
-      <div className="flex items-center gap-3 rounded-sm border border-line bg-surface px-4 py-3">
+      <div className="flex items-center gap-3 border border-line bg-surface px-3 py-2">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-ink">{file.name}</p>
-          <p className="text-13 text-ink-3">{Math.max(1, Math.round(file.size / 1024)).toLocaleString()} KB</p>
+          <p className="text-xs text-ink-3">{Math.max(1, Math.round(file.size / 1024)).toLocaleString()} KB</p>
         </div>
         <Button variant="ghost" size="sm" onClick={() => onChange(null)}>
           Remove
@@ -157,17 +201,17 @@ export function FileDrop({ file, onChange, accept, hint, label = "Document file"
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
       className={cn(
-        "rounded-sm border border-dashed px-5 py-6 transition-colors",
+        "border border-dashed px-4 py-5 transition-colors",
         over ? "border-brand-600 bg-brand-50" : "border-line-strong bg-surface",
       )}
     >
       <p className="text-sm text-ink-2">
         Drop a file here, or{" "}
-        <button type="button" className="rounded-sm font-medium text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-brand-700" onClick={() => input.current?.click()}>
+        <button type="button" className="font-medium text-brand-700 underline decoration-brand-200 underline-offset-2 hover:decoration-brand-700" onClick={() => input.current?.click()}>
           choose a file
         </button>
       </p>
-      <p className="mt-1 text-13 text-ink-3">{hint}</p>
+      <p className="mt-1 text-xs text-ink-3">{hint}</p>
       <input
         ref={input}
         type="file"

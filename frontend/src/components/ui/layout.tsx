@@ -18,11 +18,11 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, description, back, actions, children }: PageHeaderProps) {
   return (
-    <header className="mb-6">
+    <header className="mb-4">
       {back && (
         <Link
           to={back.to}
-          className="mb-2 inline-flex items-center gap-1.5 rounded-sm text-13 font-medium text-ink-3 hover:text-ink"
+          className="mb-2 inline-flex items-center gap-1.5 rounded-sm text-xs font-medium text-ink-3 hover:text-ink"
         >
           <ArrowLeft className="size-3.5" aria-hidden />
           {back.label}
@@ -30,8 +30,8 @@ export function PageHeader({ title, description, back, actions, children }: Page
       )}
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-80">
-          <h1 className="font-serif text-2xl font-semibold tracking-tight text-balance text-ink">{title}</h1>
-          {description && <p className="mt-1 max-w-3xl text-sm text-ink-3">{description}</p>}
+          <h1 className="text-xl font-semibold text-balance text-ink">{title}</h1>
+          {description && <p className="mt-0.5 max-w-3xl text-sm text-ink-3">{description}</p>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>
@@ -43,7 +43,7 @@ export function PageHeader({ title, description, back, actions, children }: Page
 /** The standard page width and padding. */
 export function Page({ children, narrow = false }: { children: ReactNode; narrow?: boolean }) {
   return (
-    <div className={cn("mx-auto w-full px-4 py-6 sm:px-6 lg:px-8 lg:py-8", narrow ? "max-w-4xl" : "max-w-7xl")}>
+    <div className={cn("mx-auto w-full px-4 py-5 lg:px-6", narrow ? "max-w-4xl" : "max-w-[90rem]")}>
       {children}
     </div>
   );
@@ -53,7 +53,7 @@ export function Avatar({ name, className }: { name: string; className?: string }
   return (
     <span
       className={cn(
-        "inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800",
+        "inline-flex size-7 shrink-0 items-center justify-center bg-neutral-200 text-2xs font-semibold text-ink",
         className,
       )}
       aria-hidden
@@ -66,7 +66,7 @@ export function Avatar({ name, className }: { name: string; className?: string }
 /** Term-and-value pairs, e.g. the facts about a submission. */
 export function Facts({ items, className }: { items: { label: string; value: ReactNode }[]; className?: string }) {
   return (
-    <dl className={cn("grid grid-cols-[auto_1fr] content-start gap-x-4 gap-y-2 text-sm", className)}>
+    <dl className={cn("grid grid-cols-[auto_1fr] content-start gap-x-4 gap-y-1.5 text-sm", className)}>
       {items.map((item) => (
         <div key={item.label} className="contents">
           <dt className="text-ink-3">{item.label}</dt>

@@ -151,7 +151,7 @@ export default function MonitorPage() {
           <ErrorState what="the watched pages" error={watches.error} onRetry={() => watches.refetch()} />
         ) : rows.length === 0 ? (
           <EmptyState
-            className="border-t border-ink"
+            className="border-t border-line"
             title="No pages are being watched"
             description="Start with the standard set: the CFPB, Federal Reserve, FFIEC, FDIC, OCC and PCI pages that cover the regulations ComplyLine checks."
             action={
@@ -166,7 +166,7 @@ export default function MonitorPage() {
             }
           />
         ) : (
-          <div className="border-t border-ink">
+          <div className="border-t border-line">
             <Table>
               <caption className="sr-only">Watched regulator pages</caption>
               <THead>
@@ -181,7 +181,7 @@ export default function MonitorPage() {
                   <Tr key={watch.id}>
                     <Td>
                       <p className="font-medium text-ink">{watch.source_name}</p>
-                      <a href={watch.source_url} target="_blank" rel="noreferrer noopener" className="rounded-sm text-13 text-ink-3 underline decoration-line-strong underline-offset-4 hover:text-ink">
+                      <a href={watch.source_url} target="_blank" rel="noreferrer noopener" className="rounded-sm text-xs text-ink-3 underline decoration-line-strong underline-offset-2 hover:text-ink">
                         {host(watch.source_url)}
                         <span className="sr-only"> (opens in a new tab)</span>
                       </a>
@@ -203,7 +203,7 @@ export default function MonitorPage() {
           </div>
         )}
         {rows.length > 0 && (
-          <p className="max-w-3xl text-13 text-ink-3">
+          <p className="max-w-3xl text-xs text-ink-3">
             A change means the page&apos;s text is different from the last check. It can be a new rule or only an edit to the
             page, so a person should read it before acting.
           </p>

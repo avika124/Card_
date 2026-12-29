@@ -152,7 +152,7 @@ function CardTerms({ card, stats }: { card: IndustryCard; stats: MarketStat[] })
       <dl className="grid gap-x-8 gap-y-3 @3xl:grid-cols-2">
         {rows.map(([term, value]) => (
           <div key={term}>
-            <dt className="text-13 text-ink-3">
+            <dt className="text-xs text-ink-3">
               {labels.get(term)!.label}: <span className="tabular font-medium text-ink">{formatTerm(labels.get(term)!.unit, value.value)}</span>
             </dt>
             {value.evidence && (
@@ -163,7 +163,7 @@ function CardTerms({ card, stats }: { card: IndustryCard; stats: MarketStat[] })
           </div>
         ))}
       </dl>
-      <p className="flex flex-wrap gap-x-5 gap-y-1 text-13">
+      <p className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
         {pages.map((url, index) => (
           <a key={url} href={url} target="_blank" rel="noreferrer noopener" className={textLink}>
             {pages.length === 1 ? "Open the source page" : `Open source page ${index + 1}`}
@@ -205,7 +205,7 @@ function CardsTable({ data }: { data: IndustryPricing }) {
               <Tr className={cn(expanded && "border-b-0")}>
                 <Td>
                   <p className="font-medium text-ink">{card.card_name}</p>
-                  <p className="text-13 text-ink-3">{card.issuer}</p>
+                  <p className="text-xs text-ink-3">{card.issuer}</p>
                 </Td>
                 <Td className="tabular whitespace-nowrap">{cardRange(card, "purchase_apr_low", "purchase_apr_high") ?? <Blank />}</Td>
                 <Td className="tabular whitespace-nowrap">{usd(card, "annual_fee") ?? <Blank />}</Td>
@@ -277,16 +277,16 @@ function Changes() {
               {change.kind === "wording" && (
                 <div className="mt-1 space-y-1 font-serif text-ink-2">
                   <p>
-                    <span className="font-sans text-13 text-ink-3">Before: </span>
+                    <span className="font-sans text-xs text-ink-3">Before: </span>
                     <q>{change.old_value}</q>
                   </p>
                   <p>
-                    <span className="font-sans text-13 text-ink-3">Now: </span>
+                    <span className="font-sans text-xs text-ink-3">Now: </span>
                     <q>{change.new_value}</q>
                   </p>
                 </div>
               )}
-              <p className="mt-1 text-13 text-ink-3">
+              <p className="mt-1 text-xs text-ink-3">
                 Found <time dateTime={change.detected_at}>{formatDate(change.detected_at)}</time>
                 {change.source_url && (
                   <>
@@ -420,7 +420,7 @@ export default function IndustryPricingPage() {
               others give headline figures only.
             </p>
           )}
-          <p className="max-w-3xl text-13 text-ink-3">{data.note}</p>
+          <p className="max-w-3xl text-xs text-ink-3">{data.note}</p>
           {data.refreshing && (
             <Callout tone="info" title="Reading issuers’ pages">
               This takes a few minutes. The figures below update when it finishes.
@@ -430,7 +430,7 @@ export default function IndustryPricingPage() {
 
         <Section>
           <FilterTabs
-            className="border-b border-ink pb-0"
+            className="border-b border-line pb-0"
             label="Filter by card tier"
             value={tier}
             onChange={setTier}

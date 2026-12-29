@@ -214,7 +214,7 @@ export default function UsersPage() {
         Who can sign in to your organisation, and what they can do. Submitters send documents and see their own; reviewers
         in Compliance and Legal decide on every submission; administrators also manage people and settings.
       </TabIntro>
-      <div className="border-t border-ink">
+      <div className="border-t border-line">
         {users.isPending ? (
           <SkeletonRows />
         ) : users.isError ? (
@@ -242,7 +242,7 @@ export default function UsersPage() {
                       {user.name}
                       {user.id === me.id && <span className="ml-1.5 font-normal text-ink-3">(you)</span>}
                     </p>
-                    <p className="truncate text-13 text-ink-3">
+                    <p className="truncate text-xs text-ink-3">
                       {user.email}
                       {user.sign_in === "sso" && " · company sign-in only"}
                       {user.sign_in === "both" && " · password or company sign-in"}

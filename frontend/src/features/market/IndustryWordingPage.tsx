@@ -77,7 +77,7 @@ function Compare({ types }: { types: WordingType[] }) {
                   {compare.data.matches.map((match) => (
                     <li key={`${match.clause_type}:${match.template}`} className="py-3">
                       <p className="font-serif text-base text-ink">{match.template}</p>
-                      <p className="mt-1 text-13 text-ink-3">
+                      <p className="mt-1 text-xs text-ink-3">
                         <span className="font-medium text-ink-2">{closeness(match.score)}</span> · {usedBy(match.issuer_count, match.issuers_total)} ·{" "}
                         <Link to={`/market/wording/${match.clause_type}`} className={textLink}>
                           {match.clause_label}
@@ -118,7 +118,7 @@ export default function IndustryWordingPage() {
               and again every day. The most widely used wording comes first.
             </p>
           )}
-          <p className="max-w-3xl text-13 text-ink-3">{note}</p>
+          <p className="max-w-3xl text-xs text-ink-3">{note}</p>
         </div>
 
         {empty ? (

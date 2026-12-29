@@ -61,7 +61,7 @@ export default function LoginPage() {
 
   return (
     <AuthLayout>
-      <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">Sign in</h1>
+      <h1 className="text-2xl font-semibold text-ink">Sign in</h1>
       <p className="mt-2 text-sm text-ink-2">Use your password, or your company account if your organisation has set that up.</p>
       <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
         {error && <Callout tone="danger">{error}</Callout>}
@@ -93,7 +93,7 @@ export default function LoginPage() {
           Sign in with your company account
         </Button>
       </form>
-      <p className="mt-8 text-13 text-ink-3">Forgotten your password? Ask an administrator to reset it.</p>
+      <p className="mt-8 text-xs text-ink-3">Forgotten your password? Ask an administrator to reset it.</p>
     </AuthLayout>
   );
 }

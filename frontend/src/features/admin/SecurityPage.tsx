@@ -46,7 +46,7 @@ export default function SecurityPage() {
   return (
     <div className="max-w-3xl space-y-10">
       <div>
-        <h2 className="font-serif text-xl font-semibold text-ink">{statusSentence(sso)}</h2>
+        <h2 className="text-lg font-semibold text-ink">{statusSentence(sso)}</h2>
         <p className="mt-2 text-sm text-ink-2">
           This page is for your organisation&apos;s administrators. It shows what protects your data and lets you connect
           your identity provider.
@@ -148,7 +148,7 @@ function SsoSection({ sso }: { sso: SsoConnection }) {
           <div>
             <p className="text-sm font-medium text-ink">1. Register this return address at your provider</p>
             <div className="mt-2 flex flex-wrap items-center gap-3">
-              <code className="min-w-0 rounded bg-neutral-100 px-2 py-1.5 text-13 break-all text-ink">{sso.redirect_uri}</code>
+              <code className="min-w-0 rounded bg-neutral-100 px-2 py-1.5 text-xs break-all text-ink">{sso.redirect_uri}</code>
               <Button
                 type="button"
                 size="sm"
@@ -159,7 +159,7 @@ function SsoSection({ sso }: { sso: SsoConnection }) {
                 {copied ? "Copied" : "Copy"}
               </Button>
             </div>
-            <p className="mt-2 text-13 text-ink-3">Create a “web application” there, and allow the scopes openid, email and profile.</p>
+            <p className="mt-2 text-xs text-ink-3">Create a “web application” there, and allow the scopes openid, email and profile.</p>
           </div>
 
           <p className="text-sm font-medium text-ink">2. Enter what the provider gave you</p>

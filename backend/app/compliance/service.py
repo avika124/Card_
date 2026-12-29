@@ -29,10 +29,13 @@ COMPLIANCE_SYSTEM = """You are an expert credit card compliance attorney. Analyz
       "detail": "detailed explanation",
       "regulatory_citation": "e.g. 12 CFR 1026.16(b)",
       "excerpt": "quoted text from analyzed document",
-      "recommendation": "specific action"
+      "recommendation": "specific action",
+      "suggested_wording": "wording to put in place of the excerpt, or an empty string"
     }}
   ]
-}}{context}"""
+}}
+
+suggested_wording is a draft a reviewer will check. Give wording that could replace the excerpt word for word and resolve the finding. Keep every rate, fee, amount, date and term the document already states. Never invent a rate, fee, amount, date, term or legal conclusion the document does not give: where the fix needs one, write a placeholder in square brackets, such as [standard purchase APR]. Give an empty string when the excerpt is empty, when the severity is pass, or when the fix is not a change of wording.{context}"""
 
 CONFLICT_SYSTEM = """You are a senior compliance attorney specializing in consumer financial products. Your task is to compare a NEW document against a company's PRIOR communications and identify conflicts, contradictions, and inconsistencies.
 
@@ -83,6 +86,7 @@ COMPLIANCE_SCHEMA = _object({
         "regulation": _TEXT,
         "severity": {"type": "string", "enum": ["high", "medium", "low", "pass"]},
         "issue": _TEXT, "detail": _TEXT, "regulatory_citation": _TEXT, "excerpt": _TEXT, "recommendation": _TEXT,
+        "suggested_wording": _TEXT,
     })},
 })
 

@@ -20,12 +20,12 @@ async function copy(text: string) {
   }
 }
 
-const action = "rounded-sm text-13 font-medium text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-brand-700";
+const action = "rounded-sm text-xs font-medium text-brand-700 underline decoration-brand-200 underline-offset-2 hover:decoration-brand-700";
 
 function Phrasing({ group, rank }: { group: WordingGroup; rank: number }) {
   return (
     <li className="border-b border-line py-5">
-      <p className="text-13 text-ink-3">
+      <p className="text-xs text-ink-3">
         <span className="tabular">{rank}.</span> <span className="font-medium text-ink-2">{usedBy(group.issuer_count, group.issuers_total)}</span>
         {" · "}
         {group.issuers.join(", ")}
@@ -35,10 +35,10 @@ function Phrasing({ group, rank }: { group: WordingGroup; rank: number }) {
         <button type="button" className={action} onClick={() => void copy(group.template)}>
           Copy the wording
         </button>
-        {group.variants > 1 && <span className="text-13 text-ink-3">{plural(group.variants, "small variation")} grouped here</span>}
+        {group.variants > 1 && <span className="text-xs text-ink-3">{plural(group.variants, "small variation")} grouped here</span>}
       </div>
       <details className="mt-2 text-sm">
-        <summary className={cn(textLink, "inline cursor-pointer text-13")}>
+        <summary className={cn(textLink, "inline cursor-pointer text-xs")}>
           {group.examples.length === 1 ? "The issuer’s own words" : "Each issuer’s own words"}
         </summary>
         <ul className="mt-2 space-y-3 border-l-2 border-line-strong pl-4">
@@ -47,7 +47,7 @@ function Phrasing({ group, rank }: { group: WordingGroup; rank: number }) {
               <p className="font-serif text-base text-ink-2">
                 <q>{example.text}</q>
               </p>
-              <p className="mt-0.5 text-13 text-ink-3">
+              <p className="mt-0.5 text-xs text-ink-3">
                 {example.issuer}, {example.card_name}
                 {example.first_seen_at && <> · first seen {formatDate(example.first_seen_at)}</>}
                 {" · "}
@@ -87,12 +87,12 @@ export default function WordingDetailPage() {
         <EmptyState title="No issuer wording has been read for this yet" description="It fills in after the next daily read." />
       ) : (
         <>
-          <ol className="border-t border-ink">
+          <ol className="border-t border-line">
             {data.groups.map((group, index) => (
               <Phrasing key={group.template} group={group} rank={index + 1} />
             ))}
           </ol>
-          <p className="mt-6 max-w-3xl text-13 text-ink-3">
+          <p className="mt-6 max-w-3xl text-xs text-ink-3">
             {data.note} Widely used wording is not approved wording: submit your draft for a compliance check before it is used.
           </p>
         </>

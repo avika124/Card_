@@ -22,7 +22,7 @@ function IssuesChart({ rows }: { rows: ReturnType<typeof issuesByRegulation> }) 
     <div>
       <ul className="mb-4 flex flex-wrap gap-x-4 gap-y-1" aria-label="Severity key">
         {LEVELS.map((level) => (
-          <li key={level.key} className="inline-flex items-center gap-1.5 text-13 text-ink-2">
+          <li key={level.key} className="inline-flex items-center gap-1.5 text-xs text-ink-2">
             <span className={cn("size-2 shrink-0", level.fill)} aria-hidden />
             {level.label}
           </li>

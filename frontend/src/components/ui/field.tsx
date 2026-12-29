@@ -4,23 +4,23 @@ import { cloneElement, isValidElement, useId, type ComponentProps, type ReactEle
 import { cn } from "@/lib/cn";
 
 const control =
-  "w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink transition-colors placeholder:text-ink-disabled hover:border-neutral-500 focus-visible:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-brand-200 disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-disabled aria-invalid:border-danger-500 aria-invalid:focus-visible:outline-danger-200";
+  "w-full border border-line-strong bg-surface px-2.5 text-sm text-ink transition-colors placeholder:text-ink-disabled hover:border-ink-2 focus-visible:border-brand-600 focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-brand-600 disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-disabled aria-invalid:border-danger-600 aria-invalid:focus-visible:outline-danger-600";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
-  return <input className={cn(control, "h-9", className)} {...props} />;
+  return <input className={cn(control, "h-8", className)} {...props} />;
 }
 
 export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
-  return <textarea className={cn(control, "min-h-24 py-2 leading-relaxed", className)} {...props} />;
+  return <textarea className={cn(control, "min-h-20 py-1.5 leading-relaxed", className)} {...props} />;
 }
 
 export function Select({ className, children, ...props }: ComponentProps<"select">) {
   return (
     <div className="relative">
-      <select className={cn(control, "h-9 appearance-none pr-9", className)} {...props}>
+      <select className={cn(control, "h-8 appearance-none pr-8", className)} {...props}>
         {children}
       </select>
-      <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
+      <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-ink-3" aria-hidden />
     </div>
   );
 }
@@ -29,7 +29,7 @@ export function Checkbox({ className, ...props }: Omit<ComponentProps<"input">, 
   return (
     <input
       type="checkbox"
-      className={cn("size-4 shrink-0 rounded-sm border-line-strong accent-brand-600", className)}
+      className={cn("size-4 shrink-0 border-line-strong accent-brand-600", className)}
       {...props}
     />
   );
@@ -55,8 +55,8 @@ export function Field({ label, hint, error, optional, className, children }: Fie
   const note = error ?? hint;
   const noteId = note ? `${controlId}-note` : undefined;
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
-      <label htmlFor={controlId} className="text-13 font-medium text-ink">
+    <div className={cn("flex flex-col gap-1", className)}>
+      <label htmlFor={controlId} className="text-xs font-medium text-ink">
         {label}
         {optional && <span className="ml-1.5 font-normal text-ink-3">Optional</span>}
       </label>
@@ -64,7 +64,7 @@ export function Field({ label, hint, error, optional, className, children }: Fie
         ? cloneElement(children, { id: controlId, "aria-describedby": noteId, "aria-invalid": error ? true : undefined })
         : children}
       {note && (
-        <p id={noteId} className={cn("text-13", error ? "text-danger-700" : "text-ink-3")} role={error ? "alert" : undefined}>
+        <p id={noteId} className={cn("text-xs", error ? "text-danger-700" : "text-ink-3")} role={error ? "alert" : undefined}>
           {note}
         </p>
       )}

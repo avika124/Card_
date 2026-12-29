@@ -10,6 +10,7 @@ import { useSubmissions } from "@/features/submissions/api";
 import { byUrgency, findingCountsText } from "@/features/submissions/logic";
 import type { SubmissionSummary } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
+import { cn } from "@/lib/cn";
 import { CHANNEL_LABEL, formatRelative, humanize, plural } from "@/lib/format";
 
 import { SetupChecklist } from "./SetupChecklist";
@@ -24,7 +25,7 @@ function where(row: SubmissionSummary): string {
 
 function Part({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <Section className="mt-10">
+    <Section className="mt-6">
       <SectionHeader title={title} actions={aside} />
       {children}
     </Section>
@@ -37,18 +38,28 @@ function Row({ row, meta, right, note }: { row: SubmissionSummary; meta: ReactNo
     <li className="border-b border-line">
       <Link
         to={`/submissions/${row.id}`}
-        className="group flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-1 py-3.5 hover:bg-surface"
+        className="group flex flex-wrap items-baseline justify-between gap-x-6 gap-y-0.5 px-3 py-2 -outline-offset-2 hover:bg-sunken"
       >
         <span className="min-w-0 flex-1 basis-72">
-          <span className="block truncate text-base font-medium text-ink group-hover:underline">{row.title}</span>
-          <span className="mt-0.5 block text-13 text-ink-3">{meta}</span>
+          <span className="block truncate text-sm font-semibold text-ink group-hover:underline">{row.title}</span>
+          <span className="block text-xs text-ink-3">{meta}</span>
         </span>
         <span className="shrink-0 text-sm sm:text-right">
           <span className="block">{right}</span>
-          <span className="mt-0.5 block text-13 text-ink-3">{note}</span>
+          <span className="block text-xs text-ink-3">{note}</span>
         </span>
       </Link>
     </li>
+  );
+}
+
+/** One headline number, with what it counts. */
+function Figure({ label, value, tone }: { label: string; value: ReactNode; tone?: "danger" }) {
+  return (
+    <div className="border-r border-b border-line px-3 py-2">
+      <dt className="text-xs text-ink-3">{label}</dt>
+      <dd className={cn("tabular mt-0.5 text-xl font-semibold", tone === "danger" ? "text-danger-700" : "text-ink")}>{value}</dd>
+    </div>
   );
 }
 
@@ -70,12 +81,12 @@ function ReviewerDashboard({ rows }: { rows: SubmissionSummary[] }) {
 
   return (
     <>
-      <h1 className="font-serif text-3xl font-semibold tracking-tight text-balance text-ink">
+      <h1 className="text-xl font-semibold text-balance text-ink">
         {waiting.length === 0
           ? "Nothing is waiting for you"
           : `${plural(waiting.length, "document needs", "documents need")} your decision`}
       </h1>
-      <p className="mt-2 max-w-2xl text-base text-ink-2">
+      <p className="mt-1 max-w-3xl text-sm text-ink-2">
         {waiting.length === 0 ? (
           "New documents appear here once they have been analysed."
         ) : (
@@ -87,6 +98,13 @@ function ReviewerDashboard({ rows }: { rows: SubmissionSummary[] }) {
         {analysing.length > 0 &&
           ` ${plural(analysing.length, "more is", "more are")} being analysed and will join the queue.`}
       </p>
+
+      <dl className="mt-4 grid grid-cols-2 border-t border-l border-line sm:grid-cols-4">
+        <Figure label="Waiting for a decision" value={waiting.length} />
+        <Figure label="High risk, waiting" value={highRisk} tone={highRisk > 0 ? "danger" : undefined} />
+        <Figure label="Oldest waiting" value={oldest ? formatRelative(oldest) : "\u2014"} />
+        <Figure label="Being analysed" value={analysing.length} />
+      </dl>
 
       {waiting.length > 0 && (
         <Part
@@ -158,12 +176,12 @@ function SubmitterDashboard({ rows }: { rows: SubmissionSummary[] }) {
   if (rows.length === 0) {
     return (
       <>
-        <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">Nothing submitted yet</h1>
-        <p className="mt-2 max-w-2xl text-base text-ink-2">
+        <h1 className="text-xl font-semibold text-ink">Nothing submitted yet</h1>
+        <p className="mt-1 max-w-2xl text-sm text-ink-2">
           Submit marketing copy, a disclosure, a script or a policy to have it checked before it goes out. Results
           usually take one to two minutes, then a reviewer makes the decision.
         </p>
-        <Button asChild variant="primary" size="lg" className="mt-6">
+        <Button asChild variant="primary" className="mt-4">
           <Link to="/submit">Submit a document</Link>
         </Button>
       </>
@@ -180,14 +198,14 @@ function SubmitterDashboard({ rows }: { rows: SubmissionSummary[] }) {
 
   return (
     <>
-      <h1 className="font-serif text-3xl font-semibold tracking-tight text-balance text-ink">
+      <h1 className="text-xl font-semibold text-balance text-ink">
         {attention.length > 0
           ? `${plural(attention.length, "document needs", "documents need")} your attention`
           : open.length > 0
             ? `${plural(open.length, "document is", "documents are")} with the reviewers`
             : "All your documents have been decided"}
       </h1>
-      <p className="mt-2 max-w-2xl text-base text-ink-2">
+      <p className="mt-1 max-w-3xl text-sm text-ink-2">
         {attention.length > 0 && open.length > 0 && `${plural(open.length, "more is", "more are")} with the reviewers. `}
         {approved.length > 0 ? `${plural(approved.length, "has", "have")} been approved.` : "Nothing has been approved yet."}
       </p>
@@ -228,14 +246,14 @@ export default function DashboardPage() {
   const rows = submissions.data ?? NONE;
 
   return (
-    <Page narrow>
+    <Page>
       {submissions.isPending ? (
         <div aria-busy="true" aria-label="Loading">
-          <Skeleton className="h-10 w-2/3" />
-          <Skeleton className="mt-3 h-5 w-1/2" />
-          <div className="mt-12 space-y-4">
+          <Skeleton className="h-7 w-1/3" />
+          <Skeleton className="mt-2 h-4 w-1/2" />
+          <div className="mt-6 space-y-2">
             {Array.from({ length: 4 }, (_, index) => (
-              <Skeleton key={index} className="h-12" />
+              <Skeleton key={index} className="h-9" />
             ))}
           </div>
         </div>

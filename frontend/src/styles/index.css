@@ -12,104 +12,106 @@
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  /* Surfaces and lines: warm paper, not grey. */
-  --color-canvas: #f5f2ea;
-  --color-surface: #fffefa;
-  --color-sunken: #ede8dc;
-  --color-line: #e0d9ca;
-  --color-line-strong: #c6bda9;
+  /* Surfaces and lines: white pages on a cool grey frame. */
+  --color-canvas: #ffffff;
+  --color-surface: #ffffff;
+  --color-sunken: #f4f4f4;
+  --color-line: #e0e0e0;
+  --color-line-strong: #8d8d8d;
 
   /* Text */
-  --color-ink: #1c1a15;
-  --color-ink-2: #45413a;
-  --color-ink-3: #696357;
-  --color-ink-disabled: #a09a8c;
+  --color-ink: #161616;
+  --color-ink-2: #525252;
+  --color-ink-3: #6f6f6f;
+  --color-ink-disabled: #a8a8a8;
 
-  /* Brand: a deep green. Used for the mark, links, focus and selection. The main
-     button is ink, so that green on screen never reads as "approved". */
-  --color-brand-50: #eef4ef;
-  --color-brand-100: #dce9df;
-  --color-brand-200: #b9d3c1;
-  --color-brand-500: #2f7d5b;
-  --color-brand-600: #1f6347;
-  --color-brand-700: #174e38;
-  --color-brand-800: #113b2a;
+  /* The one accent: blue. It means "you can act on this": the main button, links,
+     the chosen tab or row, keyboard focus. It never stands for a state. */
+  --color-brand-50: #edf5ff;
+  --color-brand-100: #d0e2ff;
+  --color-brand-200: #a6c8ff;
+  --color-brand-500: #0f62fe;
+  --color-brand-600: #0f62fe;
+  --color-brand-700: #0043ce;
+  --color-brand-800: #002d9c;
 
-  /* The line in a chart: a green that holds its colour as a thin mark (checked against the page surface). */
-  --color-chart-1: #1f7a55;
+  /* The line in a chart (checked against the page surface). */
+  --color-chart-1: #0f62fe;
 
-  /* The dark tone: sign-in panel, tooltips and the shade behind dialogs. */
-  --color-nav: #14312a;
-  --color-nav-raised: #1e4238;
-  --color-nav-line: #2b5247;
-  --color-nav-ink: #e8efe9;
-  --color-nav-ink-2: #a9bdb2;
+  /* The dark tone: the bar across the top, tooltips and the shade behind dialogs. */
+  --color-nav: #161616;
+  --color-nav-raised: #262626;
+  --color-nav-line: #393939;
+  --color-nav-ink: #f4f4f4;
+  --color-nav-ink-2: #c6c6c6;
 
-  /* Meaning. Used for state only, always with a word or an icon beside the colour. */
-  --color-danger-50: #fef3f2;
-  --color-danger-100: #fee4e2;
-  --color-danger-200: #fecdca;
-  --color-danger-500: #dc3c3d;
-  --color-danger-600: #c9302c;
-  --color-danger-700: #a8231f;
+  /* Meaning. Used for state only, always with a word or a number beside the colour. */
+  --color-danger-50: #fff1f1;
+  --color-danger-100: #ffd7d9;
+  --color-danger-200: #ffb3b8;
+  --color-danger-500: #da1e28;
+  --color-danger-600: #da1e28;
+  --color-danger-700: #a2191f;
 
-  --color-warning-50: #fffaeb;
-  --color-warning-100: #fef0c7;
-  --color-warning-200: #fedf89;
-  --color-warning-500: #e89611;
-  --color-warning-700: #93500a;
+  --color-warning-50: #fcf4d6;
+  --color-warning-100: #fdecaa;
+  --color-warning-200: #fddc69;
+  --color-warning-500: #d2a106;
+  --color-warning-700: #684e00;
 
-  --color-success-50: #ecfdf3;
-  --color-success-100: #d1fadf;
-  --color-success-200: #a6f4c5;
-  --color-success-500: #0aac23;
-  --color-success-700: #05603a;
+  --color-success-50: #defbe6;
+  --color-success-100: #a7f0ba;
+  --color-success-200: #6fdc8c;
+  --color-success-500: #198038;
+  --color-success-700: #0e6027;
 
-  --color-info-50: #eff6ff;
-  --color-info-100: #dbeafe;
-  --color-info-200: #bcd7fb;
-  --color-info-500: #257de0;
-  --color-info-700: #1a56a8;
+  /* Low severity and notes. Teal, so that it is never mistaken for the blue of an action. */
+  --color-info-50: #d9fbfb;
+  --color-info-100: #9ef0f0;
+  --color-info-200: #3ddbd9;
+  --color-info-500: #007d79;
+  --color-info-700: #005d5d;
 
-  --color-neutral-50: #f8f5ef;
-  --color-neutral-100: #efeadf;
-  --color-neutral-200: #e0d9ca;
-  --color-neutral-500: #8c8576;
-  --color-neutral-700: #45413a;
+  --color-neutral-50: #f4f4f4;
+  --color-neutral-100: #e8e8e8;
+  --color-neutral-200: #e0e0e0;
+  --color-neutral-500: #8d8d8d;
+  --color-neutral-700: #525252;
 
-  /* Type */
+  /* Type. One sans for the interface; a mono for rule citations and identifiers; the
+     serif only for the text of a document under review, so it is never mistaken for the interface. */
   --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  /* Headings and the documents under review are set in a serif. */
   --font-serif: "Source Serif 4 Variable", "Iowan Old Style", Georgia, "Times New Roman", serif;
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 
+  /* A working tool is read in rows, so the scale is small and tight: 13px for the interface. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 0.875rem;
   --text-xs: 0.75rem;
   --text-xs--line-height: 1rem;
-  --text-13: 0.8125rem;
-  --text-13--line-height: 1.25rem;
-  --text-sm: 0.875rem;
-  --text-sm--line-height: 1.375rem;
-  --text-base: 1rem;
-  --text-base--line-height: 1.5rem;
-  --text-lg: 1.125rem;
-  --text-lg--line-height: 1.625rem;
-  --text-xl: 1.375rem;
-  --text-xl--line-height: 1.875rem;
-  --text-2xl: 1.75rem;
-  --text-2xl--line-height: 2.125rem;
-  --text-3xl: 2.25rem;
-  --text-3xl--line-height: 2.625rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.125rem;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.25rem;
+  --text-lg: 1rem;
+  --text-lg--line-height: 1.375rem;
+  --text-xl: 1.125rem;
+  --text-xl--line-height: 1.5rem;
+  --text-2xl: 1.375rem;
+  --text-2xl--line-height: 1.75rem;
+  --text-3xl: 1.75rem;
+  --text-3xl--line-height: 2.125rem;
 
-  /* Shape and depth */
-  --radius-sm: 2px;
-  --radius-md: 4px;
-  --radius-lg: 6px;
-  --radius-xl: 8px;
+  /* Shape and depth: square corners; shadow only on things that float. */
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 2px;
+  --radius-xl: 2px;
 
-  --shadow-xs: 0 1px 2px rgb(28 26 21 / 0.05);
-  --shadow-sm: 0 1px 3px rgb(28 26 21 / 0.08), 0 1px 2px rgb(28 26 21 / 0.04);
-  --shadow-md: 0 8px 20px -4px rgb(28 26 21 / 0.12), 0 2px 6px -2px rgb(28 26 21 / 0.06);
-  --shadow-lg: 0 24px 48px -12px rgb(28 26 21 / 0.22);
+  --shadow-xs: 0 1px 2px rgb(22 22 22 / 0.06);
+  --shadow-sm: 0 1px 3px rgb(22 22 22 / 0.1), 0 1px 2px rgb(22 22 22 / 0.06);
+  --shadow-md: 0 8px 20px -4px rgb(22 22 22 / 0.16), 0 2px 6px -2px rgb(22 22 22 / 0.08);
+  --shadow-lg: 0 24px 48px -12px rgb(22 22 22 / 0.28);
 
   --animate-fade-in: fade-in 150ms ease-out;
   --animate-rise-in: rise-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -145,8 +147,8 @@
 
   /* One visible focus style everywhere, only for keyboard users. */
   :focus-visible {
-    outline: 2px solid var(--color-brand-500);
-    outline-offset: 2px;
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 1px;
   }
 
   ::selection {

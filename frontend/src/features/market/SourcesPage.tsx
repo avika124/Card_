@@ -180,7 +180,7 @@ export default function SourcesPage() {
                       {card.card_name}
                       <span className="sr-only"> (opens the card’s page in a new tab)</span>
                     </a>
-                    <p className="text-13 text-ink-3">
+                    <p className="text-xs text-ink-3">
                       {card.issuer}
                       {!card.is_builtin && " · added by your organisation"}
                     </p>

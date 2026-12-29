@@ -109,7 +109,7 @@ function AddSourceDialog({ open, onClose, regulations }: { open: boolean; onClos
           <TabPanel value="file">
             <FileDrop file={file} onChange={setFile} accept=".pdf,.docx,.txt,.md" hint="PDF, Word (.docx) or plain text, up to 10 MB" />
             {attempted && kind === "file" && problems.content && (
-              <p className="mt-1.5 text-13 text-danger-700" role="alert">
+              <p className="mt-1.5 text-xs text-danger-700" role="alert">
                 {problems.content}
               </p>
             )}
@@ -253,9 +253,9 @@ export default function RegulationsPage() {
                 <li key={preset.name} className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line px-1 py-3">
                   <div className="min-w-0 flex-1 basis-64">
                     <p className="text-sm font-medium text-ink">{preset.name}</p>
-                    <p className="text-13 text-ink-3">
+                    <p className="text-xs text-ink-3">
                       {regulations.data?.[preset.regulation]?.label ?? preset.regulation} ·{" "}
-                      <a href={preset.url} target="_blank" rel="noreferrer noopener" className="rounded-sm underline decoration-line-strong underline-offset-4 hover:text-ink">
+                      <a href={preset.url} target="_blank" rel="noreferrer noopener" className="rounded-sm underline decoration-line-strong underline-offset-2 hover:text-ink">
                         {host(preset.url)}
                         <span className="sr-only"> (opens in a new tab)</span>
                       </a>
@@ -313,7 +313,7 @@ export default function RegulationsPage() {
                     <Td>{presetNames.has(name) ? "Official source" : "Added by your organisation"}</Td>
                     {isReviewer && (
                       <Td className="text-right">
-                        <button type="button" className={cn(textLink, "text-13 text-danger-700 decoration-danger-200 hover:decoration-danger-700")} aria-label={`Remove ${name}`} onClick={() => setRemoving(name)}>
+                        <button type="button" className={cn(textLink, "text-xs text-danger-700 decoration-danger-200 hover:decoration-danger-700")} aria-label={`Remove ${name}`} onClick={() => setRemoving(name)}>
                           Remove
                         </button>
                       </Td>

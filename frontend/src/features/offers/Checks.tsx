@@ -17,7 +17,7 @@ export function CheckItem({ check }: { check: OfferCheck }) {
         <span className="min-w-0 flex-1 font-medium text-ink">{check.label}</span>
       </p>
       <p className="mt-0.5 text-sm text-ink-2 sm:pl-[5.75rem]">{check.detail}</p>
-      {check.citation && <p className="mt-0.5 text-13 text-ink-3 sm:pl-[5.75rem]">{check.citation}</p>}
+      {check.citation && <p className="mt-0.5 text-xs text-ink-3 sm:pl-[5.75rem]">{check.citation}</p>}
     </li>
   );
 }
@@ -47,8 +47,8 @@ export function CheckList({ checks, groups }: { checks: OfferCheck[]; groups: Of
                   <span className="font-semibold text-success-700">
                     {plural(passed.length, "passes", "pass")}
                   </span>
-                  <span className="ml-2 text-13 text-ink-3 group-open:hidden">Show</span>
-                  <span className="ml-2 hidden text-13 text-ink-3 group-open:inline">Hide</span>
+                  <span className="ml-2 text-xs text-ink-3 group-open:hidden">Show</span>
+                  <span className="ml-2 hidden text-xs text-ink-3 group-open:inline">Hide</span>
                 </summary>
                 <ul className="divide-y divide-line border-t border-line">
                   {passed.map((check) => (

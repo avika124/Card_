@@ -22,7 +22,8 @@ def save_results(submission_id: str, found: list, conflicting: list) -> None:
                 regulation=str(f.get("regulation", ""))[:200], severity=str(f.get("severity", "low"))[:16],
                 issue=f.get("issue", ""), detail=f.get("detail", ""),
                 regulatory_citation=f.get("regulatory_citation", ""), excerpt=f.get("excerpt", ""),
-                recommendation=f.get("recommendation", ""), is_false_positive=False))
+                recommendation=f.get("recommendation", ""),
+                suggested_wording=str(f.get("suggested_wording") or ""), is_false_positive=False))
         for position, c in enumerate(conflicting):
             conn.execute(insert(conflicts).values(
                 id=new_id(), submission_id=submission_id, position=position,

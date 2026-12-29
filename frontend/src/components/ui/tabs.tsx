@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 export const Tabs = Radix.Root;
 
 export function TabsList({ className, ...props }: ComponentProps<typeof Radix.List>) {
-  return <Radix.List className={cn("flex gap-1 overflow-x-auto border-b border-line", className)} {...props} />;
+  return <Radix.List className={cn("flex overflow-x-auto border-b border-line", className)} {...props} />;
 }
 
 interface TabProps extends ComponentProps<typeof Radix.Trigger> {
@@ -19,14 +19,14 @@ export function Tab({ className, count, children, ...props }: TabProps) {
   return (
     <Radix.Trigger
       className={cn(
-        "group -mb-px inline-flex h-10 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium text-ink-3 transition-colors hover:text-ink data-[state=active]:border-ink data-[state=active]:text-ink",
+        "group -mb-px inline-flex h-9 shrink-0 items-center gap-1.5 border-b-2 border-transparent px-3 text-sm whitespace-nowrap text-ink-2 transition-colors hover:text-ink data-[state=active]:border-brand-600 data-[state=active]:font-semibold data-[state=active]:text-ink",
         className,
       )}
       {...props}
     >
       {children}
       {count !== undefined && (
-        <span className="tabular text-xs text-ink-3 group-data-[state=active]:text-ink-2">
+        <span className="tabular font-mono text-2xs font-normal text-ink-3 group-data-[state=active]:text-ink-2">
           {count}
         </span>
       )}
@@ -35,5 +35,5 @@ export function Tab({ className, count, children, ...props }: TabProps) {
 }
 
 export function TabPanel({ className, ...props }: ComponentProps<typeof Radix.Content>) {
-  return <Radix.Content className={cn("pt-5 focus-visible:outline-none", className)} {...props} />;
+  return <Radix.Content className={cn("pt-4 focus-visible:outline-none", className)} {...props} />;
 }

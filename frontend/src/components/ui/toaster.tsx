@@ -21,7 +21,7 @@ export function Toaster() {
             onOpenChange={(open) => {
               if (!open) dismiss(message.id);
             }}
-            className="flex items-start gap-3 rounded-lg border border-line bg-surface p-4 shadow-md animate-rise-in"
+            className="flex items-start gap-3 border border-line bg-surface p-3 shadow-md animate-rise-in"
           >
             <Icon
               className={cn("mt-0.5 size-5 shrink-0", message.kind === "success" ? "text-success-500" : "text-danger-500")}
@@ -30,7 +30,7 @@ export function Toaster() {
             <div className="min-w-0 flex-1">
               <Radix.Title className="text-sm font-medium text-ink">{message.title}</Radix.Title>
               {message.description && (
-                <Radix.Description className="mt-0.5 text-13 text-ink-3">{message.description}</Radix.Description>
+                <Radix.Description className="mt-0.5 text-xs text-ink-3">{message.description}</Radix.Description>
               )}
             </div>
             <Radix.Close aria-label="Dismiss" className="rounded-sm p-0.5 text-ink-3 hover:text-ink">

@@ -181,6 +181,7 @@ def test_an_older_version_still_starts_on_a_database_a_newer_one_upgraded():
     from backend.tests.support import make_app, prepare_database
     prepare_database()
     with db.tx() as conn:
+        real = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
         conn.execute(text("UPDATE alembic_version SET version_num = '9999'"))
     try:
         from fastapi.testclient import TestClient
@@ -190,4 +191,5 @@ def test_an_older_version_still_starts_on_a_database_a_newer_one_upgraded():
                                                         "password": "password123"}).status_code == 200
     finally:
         with db.tx() as conn:
-            conn.execute(text("UPDATE alembic_version SET version_num = '0004'"))
+            # Put back the revision the database is really at, whichever migration is newest.
+            conn.execute(text("UPDATE alembic_version SET version_num = :real"), {"real": real})

@@ -82,11 +82,11 @@ function Block({ block, canEdit, onAdd, onRemove }: { block: TemplateBlock; canE
     <li className="grid gap-x-8 gap-y-2 py-5 @3xl:grid-cols-[16rem_minmax(0,1fr)]">
       <div>
         <h3 className="text-sm font-semibold text-ink">{block.title}</h3>
-        <p className="mt-0.5 text-13 text-ink-2">
+        <p className="mt-0.5 text-xs text-ink-2">
           {REQUIREMENT_LABEL[block.requirement]}
           {block.when && <span className="text-ink-3">: {block.when}</span>}
         </p>
-        {block.citation && <p className="mt-0.5 text-13 text-ink-3">{block.citation}</p>}
+        {block.citation && <p className="mt-0.5 text-xs text-ink-3">{block.citation}</p>}
       </div>
       <div className="min-w-0">
         {block.why && <p className="mb-3 text-sm text-ink-2">{block.why}</p>}
@@ -97,7 +97,7 @@ function Block({ block, canEdit, onAdd, onRemove }: { block: TemplateBlock; canE
             {block.variants.map((variant) => (
               <li key={variant.key}>
                 <p className="font-serif text-base leading-relaxed text-ink">{variant.text}</p>
-                <p className="mt-0.5 text-13 text-ink-3">
+                <p className="mt-0.5 text-xs text-ink-3">
                   {block.variants.length > 1 ? `${variant.label}. ` : ""}
                   {usage(variant.usage)}
                 </p>
@@ -106,7 +106,7 @@ function Block({ block, canEdit, onAdd, onRemove }: { block: TemplateBlock; canE
             {block.house_wordings.map((wording) => (
               <li key={wording.id}>
                 <p className="font-serif text-base leading-relaxed text-ink">{wording.text}</p>
-                <p className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-13 text-ink-3">
+                <p className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-xs text-ink-3">
                   <span>
                     Your wording, added {formatDate(wording.created_at)}
                     {wording.created_by_name ? ` by ${wording.created_by_name}` : ""}
@@ -122,7 +122,7 @@ function Block({ block, canEdit, onAdd, onRemove }: { block: TemplateBlock; canE
             ))}
           </ul>
         )}
-        {block.chosen_by_pricing && block.variants.length > 1 && <p className="mt-3 text-13 text-ink-3">Which of these is used follows from the pricing entered.</p>}
+        {block.chosen_by_pricing && block.variants.length > 1 && <p className="mt-3 text-xs text-ink-3">Which of these is used follows from the pricing entered.</p>}
         {block.house && canEdit && (
           <Button variant="link" className="mt-3" onClick={onAdd} aria-label={`Add your wording for ${block.title}`}>
             Add your wording
@@ -173,7 +173,7 @@ export default function TemplatePage() {
           </Section>
         ))}
       </div>
-      <p className="mt-8 text-13 text-ink-3">
+      <p className="mt-8 text-xs text-ink-3">
         {data.wording_as_of
           ? `How issuers word each clause is taken from their public pages as read on ${formatDate(data.wording_as_of)}.`
           : "Issuers’ pages have not been read yet, so no industry usage is shown."}

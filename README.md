@@ -101,7 +101,7 @@ password (`password123`) never opens an account: an administrator has to reset t
 .
 ├── frontend/                     # React + TypeScript single-page app
 │   └── src/
-│       ├── app/                  # Routes, the page frame (side menu, top bar), access rules
+│       ├── app/                  # Routes, the page frame (top bar and page links), access rules
 │       ├── components/ui/        # Design system: buttons, fields, tables, dialogs, charts
 │       ├── features/             # One folder per area: submissions, pricing, knowledge, admin…
 │       ├── lib/                  # API client and types, sign-in state, formatting

@@ -32,7 +32,7 @@ export default function SystemPage() {
   return (
     <div className="space-y-10">
       <div>
-        <h2 className={alive.length === 0 ? "font-serif text-xl font-semibold text-danger-700" : "font-serif text-xl font-semibold text-ink"}>
+        <h2 className={alive.length === 0 ? "text-lg font-semibold text-danger-700" : "text-lg font-semibold text-ink"}>
           {alive.length === 0 ? "No background worker is running" : "Background work is running"}
         </h2>
         <p className="mt-2 max-w-3xl text-sm text-ink-2">

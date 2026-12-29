@@ -62,7 +62,7 @@ export function SegmentedBar({ label, parts, className }: SegmentedBarProps) {
             <span className={cn("size-2 shrink-0", FILL[part.tone])} aria-hidden />
             <span className="min-w-0 flex-1 truncate text-ink-2">{part.label}</span>
             <span className="tabular font-medium text-ink">{formatNumber(part.value)}</span>
-            <span className="tabular w-10 text-right text-13 text-ink-3">{share(part.value)}%</span>
+            <span className="tabular w-10 text-right text-xs text-ink-3">{share(part.value)}%</span>
           </li>
         ))}
       </ul>

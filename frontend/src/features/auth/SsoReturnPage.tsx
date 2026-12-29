@@ -35,7 +35,7 @@ export default function SsoReturnPage() {
 
   return (
     <AuthLayout>
-      <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink">Sign-in did not complete</h1>
+      <h1 className="text-2xl font-semibold text-ink">Sign-in did not complete</h1>
       <Callout tone="danger" className="mt-6">
         {error}
       </Callout>

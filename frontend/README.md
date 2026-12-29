@@ -28,8 +28,9 @@ CI runs all four on every push.
 
 ```
 src/
-├── app/             Routes (App.tsx), the page frame (AppShell, Sidebar), the menu and the tabs
-│                    of Library and Settings (nav.ts, SectionTabs), access rules (ProtectedRoute)
+├── app/             Routes (App.tsx), the page frame (AppShell: a top bar, with a second row of page
+│                    links for areas that have several pages), the menu (nav.ts), access rules
+│                    (ProtectedRoute)
 ├── components/ui/   The design system. Every screen is built from these: Button, Field, Table,
 │                    Dialog, Tabs, Section, Callout, EmptyState, SegmentedBar…
 ├── components/      Pieces shared by features, such as status and risk shown as coloured words
@@ -65,3 +66,24 @@ src/
   identity provider, shows the protections in force and downloads the evidence pack.
 - `vercel.json` sends the security headers. The Content-Security-Policy allows network calls only to the
   site and to the API address named in it.
+
+## The review screen
+
+`features/submissions/Workbench.tsx` is the screen a reviewer works in. It fills the window and has
+three parts: the queue (`QueuePage`, at `/queue/:id`), the document (`DocumentPane`) and the findings
+with the decision bar (`Findings`, `DecisionBar`). `/submissions/:id` shows the same screen without
+the queue.
+
+- Passages the analysis quoted are numbered in the document; the same number is on the finding.
+- **Changes** shows the document as a redline: where a finding carries `suggested_wording`, the quoted
+  passage is struck through and the wording written in after it (`redline.ts`). The wording is a draft
+  from the analysis and is labelled as one everywhere it appears. Findings analysed before this field
+  existed have none, and are underlined only.
+- Every decision is confirmed in a dialog. The single-key shortcuts (J/K to move between findings,
+  A/R/E to open a decision dialog) do nothing while typing, and can be switched off in the decision bar.
+
+## Look
+
+White and grey surfaces, square corners, one blue for actions, and red, amber and teal for severity
+only. IBM Plex Sans for the interface, IBM Plex Mono for rule citations, counts and times, and Source
+Serif 4 only for document wording. Body text is 13px. The tokens are in `styles/index.css`.

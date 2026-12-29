@@ -54,7 +54,7 @@ function describe(status: string) {
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-13 text-ink-3">{label}</dt>
+      <dt className="text-xs text-ink-3">{label}</dt>
       <dd className="mt-0.5 text-sm break-words text-ink">{value || "—"}</dd>
     </div>
   );
@@ -87,8 +87,8 @@ function FindingRow({ finding, group }: { finding: PricingFinding; group: Group 
             </p>
           )}
           {/* "Not quantified" notes are instructions for the engine's own tooling, not for a reviewer. */}
-          {finding.impact_note && !/^not quantified/i.test(finding.impact_note) && <p className="text-13 text-ink-3">{finding.impact_note}</p>}
-          {finding.risk && <p className="text-13 text-ink-3">Risk: {finding.risk}</p>}
+          {finding.impact_note && !/^not quantified/i.test(finding.impact_note) && <p className="text-xs text-ink-3">{finding.impact_note}</p>}
+          {finding.risk && <p className="text-xs text-ink-3">Risk: {finding.risk}</p>}
         </div>
       )}
     </li>
@@ -126,7 +126,7 @@ function Results({ result }: { result: PricingResult }) {
   return (
     <div className="space-y-10">
       <div>
-        <h2 className={cn("font-serif text-2xl font-semibold tracking-tight", violations > 0 ? "text-danger-700" : "text-ink")}>
+        <h2 className={cn("text-xl font-semibold", violations > 0 ? "text-danger-700" : "text-ink")}>
           {violations > 0 ? `${plural(violations, "term is", "terms are")} over a legal limit` : "No term is over a legal limit"}
         </h2>
         <p className="mt-2 max-w-3xl text-base text-ink-2">
@@ -159,7 +159,7 @@ function Results({ result }: { result: PricingResult }) {
         </Section>
       ))}
 
-      <div className="max-w-3xl space-y-2 text-13 text-ink-3">
+      <div className="max-w-3xl space-y-2 text-xs text-ink-3">
         {result.comparables.length > 0 && <p>Comparable cards: {result.comparables.join(", ")}.</p>}
         <BenchmarkNote source={result.benchmark_source} />
         <p>{result.disclaimer}</p>

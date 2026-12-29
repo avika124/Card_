@@ -20,18 +20,18 @@ export function NotificationsMenu() {
         <Button
           variant="ghost"
           size="icon"
-          className="relative"
+          className="relative size-11 text-nav-ink-2 hover:bg-nav-raised hover:text-white active:bg-nav-line"
           aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
         >
           <Bell />
           {unread > 0 && (
-            <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-danger-500 ring-2 ring-surface" aria-hidden />
+            <span className="absolute top-2.5 right-2.5 size-2 rounded-full bg-danger-500 ring-2 ring-nav" aria-hidden />
           )}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="flex max-h-[min(32rem,calc(100dvh-5rem))] w-[min(24rem,calc(100vw-1.5rem))] flex-col">
-        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
-          <h2 className="font-serif text-base font-semibold text-ink">Notifications</h2>
+        <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-2">
+          <h2 className="text-sm font-semibold text-ink">Notifications</h2>
           {unread > 0 && (
             <Button variant="link" size="sm" loading={markRead.isPending} onClick={() => markRead.mutate()}>
               Mark all as read
@@ -58,8 +58,8 @@ export function NotificationsMenu() {
                       {item.title}
                       {!item.is_read && <span className="sr-only"> (unread)</span>}
                     </p>
-                    <p className="mt-0.5 line-clamp-2 text-13 text-ink-3">{item.message}</p>
-                    <p className="mt-1 text-xs text-ink-3">{formatRelative(item.created_at)}</p>
+                    <p className="mt-0.5 line-clamp-2 text-xs text-ink-3">{item.message}</p>
+                    <p className="mt-1 text-2xs text-ink-3">{formatRelative(item.created_at)}</p>
                   </div>
                 </li>
               ))}

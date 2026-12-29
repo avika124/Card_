@@ -81,6 +81,8 @@ export interface Finding {
   regulatory_citation: string;
   excerpt: string;
   recommendation: string;
+  /** A draft of wording to put in place of the excerpt. Empty, or absent on findings from before it existed. */
+  suggested_wording?: string;
   is_false_positive: boolean;
 }
 

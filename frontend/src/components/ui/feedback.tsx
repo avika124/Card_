@@ -27,7 +27,7 @@ interface CalloutProps {
 export function Callout({ tone = "info", title, children, action, className }: CalloutProps) {
   return (
     <div
-      className={cn("flex items-start gap-3 rounded-sm border-l-[3px] px-4 py-3", CALLOUT[tone], className)}
+      className={cn("flex items-start gap-3 border-l-[3px] px-3 py-2", CALLOUT[tone], className)}
       role={tone === "danger" ? "alert" : undefined}
     >
       <div className="min-w-0 flex-1 text-sm text-ink-2">
@@ -50,10 +50,10 @@ interface EmptyStateProps {
 /** Shown where a list or result would be when there is nothing yet. Says why, and what to do. */
 export function EmptyState({ title, description, action, className }: EmptyStateProps) {
   return (
-    <div className={cn("px-1 py-8", className)}>
+    <div className={cn("py-6", className)}>
       <h3 className="text-base font-semibold text-ink">{title}</h3>
       {description && <p className="mt-1 max-w-xl text-sm text-ink-2">{description}</p>}
-      {action && <div className="mt-4 flex flex-wrap gap-2">{action}</div>}
+      {action && <div className="mt-3 flex flex-wrap gap-2">{action}</div>}
     </div>
   );
 }
@@ -70,11 +70,11 @@ interface ErrorStateProps {
 export function ErrorState({ what = "this page", error, onRetry, className }: ErrorStateProps) {
   const reason = error instanceof Error ? error.message : "Something went wrong.";
   return (
-    <div className={cn("px-1 py-8", className)} role="alert">
+    <div className={cn("py-6", className)} role="alert">
       <h3 className="text-base font-semibold text-danger-700">Could not load {what}</h3>
       <p className="mt-1 max-w-xl text-sm text-ink-2">{reason}</p>
       {onRetry && (
-        <Button className="mt-4" onClick={onRetry}>
+        <Button className="mt-3" onClick={onRetry}>
           Try again
         </Button>
       )}
@@ -83,7 +83,7 @@ export function ErrorState({ what = "this page", error, onRetry, className }: Er
 }
 
 export function Skeleton({ className, ...props }: ComponentProps<"div">) {
-  return <div className={cn("animate-pulse rounded-sm bg-neutral-100", className)} aria-hidden {...props} />;
+  return <div className={cn("animate-pulse bg-neutral-100", className)} aria-hidden {...props} />;
 }
 
 /** Placeholder rows while a table or list loads. */
@@ -91,7 +91,7 @@ export function SkeletonRows({ rows = 5, className }: { rows?: number; className
   return (
     <div className={cn("divide-y divide-line", className)} role="status" aria-label="Loading">
       {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className="flex items-center gap-4 px-1 py-4">
+        <div key={index} className="flex items-center gap-4 px-3 py-2.5">
           <div className="min-w-0 flex-1 space-y-2">
             <Skeleton className="h-3.5 w-2/5" />
             <Skeleton className="h-3 w-1/4" />

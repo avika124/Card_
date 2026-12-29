@@ -1,43 +1,23 @@
 import type { ReactNode } from "react";
-import { Navigate, NavLink, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 
 import { Page } from "@/components/ui/layout";
 import { useUser } from "@/lib/auth";
-import { cn } from "@/lib/cn";
 
 import { tabsFor, type PageTab } from "./nav";
 
 /**
- * A menu item that holds several pages: one title, the pages as a row of links under it,
- * and the chosen page beneath. Someone who may open only one of the pages sees just that
- * page, under its own name.
+ * A bar item that holds several pages. The pages themselves are the second row of the bar
+ * (see AppShell); this is the frame around the chosen one: its name, then the page.
  */
 export function SectionTabs({ title, tabs }: { title: string; tabs: PageTab[] }) {
   const user = useUser();
-  const allowed = tabsFor(tabs, user.role);
-  const only = allowed.length === 1 ? allowed[0] : undefined;
+  const { pathname } = useLocation();
+  const current = tabsFor(tabs, user.role).find((tab) => pathname === tab.to || pathname.startsWith(`${tab.to}/`));
   return (
     <Page>
-      <h1 className="font-serif text-2xl font-semibold tracking-tight text-ink">{only ? only.label : title}</h1>
-      {!only && (
-        <nav aria-label={`${title} pages`} className="mt-3 flex gap-x-6 overflow-x-auto border-b border-line">
-          {allowed.map((tab) => (
-            <NavLink
-              key={tab.to}
-              to={tab.to}
-              className={({ isActive }) =>
-                cn(
-                  "-mb-px inline-flex h-10 shrink-0 items-center border-b-2 text-sm transition-colors",
-                  isActive ? "border-ink font-semibold text-ink" : "border-transparent text-ink-2 hover:text-ink",
-                )
-              }
-            >
-              {tab.label}
-            </NavLink>
-          ))}
-        </nav>
-      )}
-      <div className="mt-6">
+      <h1 className="text-xl font-semibold text-ink">{current?.label ?? title}</h1>
+      <div className="mt-3">
         <Outlet />
       </div>
     </Page>
@@ -51,11 +31,11 @@ export function FirstTab({ tabs }: { tabs: PageTab[] }) {
   return <Navigate to={first?.to ?? "/"} replace />;
 }
 
-/** The introduction of a page inside a section: one sentence, and what can be done here. */
+/** The line under a page's name: one sentence on what the page holds, and what can be done here. */
 export function TabIntro({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-8 flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
-      <p className="max-w-2xl min-w-0 flex-1 basis-80 text-sm text-ink-2">{children}</p>
+    <div className="mb-5 flex flex-wrap items-start justify-between gap-x-8 gap-y-2">
+      <p className="max-w-3xl min-w-0 flex-1 basis-80 text-sm text-ink-3">{children}</p>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );

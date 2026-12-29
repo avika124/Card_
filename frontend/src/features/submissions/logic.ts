@@ -16,6 +16,13 @@ export function countOpen(findings: Finding[]): FindingCounts {
   return counts;
 }
 
+const ORDER: Record<Severity, number> = { high: 0, medium: 1, low: 2, pass: 3 };
+
+/** Open findings, most serious first: the order they are numbered in, beside the document and in it. */
+export function openFindings(findings: Finding[]): Finding[] {
+  return findings.filter((finding) => finding.severity !== "pass" && !finding.is_false_positive).sort((a, b) => ORDER[a.severity] - ORDER[b.severity]);
+}
+
 /** The most serious open severity; "pass" when nothing is open. */
 export function riskOf(counts: FindingCounts): Severity {
   return counts.high ? "high" : counts.medium ? "medium" : counts.low ? "low" : "pass";

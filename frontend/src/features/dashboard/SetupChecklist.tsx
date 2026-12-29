@@ -91,7 +91,7 @@ export function SetupChecklist({ hasSubmissions }: { hasSubmissions: boolean }) 
   }
 
   return (
-    <Section className="mt-10" aria-label="Get set up">
+    <Section className="mt-6" aria-label="Get set up">
       <SectionHeader
         title="Get set up"
         actions={
@@ -102,13 +102,13 @@ export function SetupChecklist({ hasSubmissions }: { hasSubmissions: boolean }) 
       />
       <ol>
         {steps.map((step, index) => (
-          <li key={step.key} className="flex flex-wrap items-baseline gap-x-6 gap-y-1 border-b border-line px-1 py-3.5">
+          <li key={step.key} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-line px-3 py-2">
             <span className="tabular w-4 shrink-0 text-sm text-ink-3" aria-hidden>
               {index + 1}
             </span>
             <span className="min-w-0 flex-1 basis-64">
-              <span className={cn("block text-base font-medium", step.done ? "text-ink-3 line-through" : "text-ink")}>{step.title}</span>
-              {!step.done && <span className="mt-0.5 block text-13 text-ink-3">{step.why}</span>}
+              <span className={cn("block text-sm font-semibold", step.done ? "text-ink-3 line-through" : "text-ink")}>{step.title}</span>
+              {!step.done && <span className="mt-0.5 block text-xs text-ink-3">{step.why}</span>}
             </span>
             {step.done ? (
               <span className="text-sm font-medium text-success-700">Done</span>

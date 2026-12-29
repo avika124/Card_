@@ -131,7 +131,7 @@ export function HistoryChart({ label, unit, points }: HistoryChartProps) {
       {shown && active !== null && (
         <div
           role="status"
-          className="pointer-events-none absolute top-2 z-10 w-44 rounded-sm border border-line-strong bg-surface px-3 py-2 text-13 shadow-md"
+          className="pointer-events-none absolute top-2 z-10 w-44 rounded-sm border border-line-strong bg-surface px-3 py-2 text-xs shadow-md"
           style={x(times[active]!) > width / 2 ? { right: width - x(times[active]!) + 12 } : { left: x(times[active]!) + 12 }}
         >
           <p className="font-medium text-ink">{formatDate(shown.date)}</p>

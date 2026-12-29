@@ -102,6 +102,8 @@ findings = Table(
     Column("regulatory_citation", Text, nullable=False, server_default=""),
     Column("excerpt", Text, nullable=False, server_default=""),
     Column("recommendation", Text, nullable=False, server_default=""),
+    # A draft of replacement wording for the excerpt, written by the model for a reviewer to check. Often empty.
+    Column("suggested_wording", Text, nullable=False, server_default=""),
     Column("is_false_positive", Boolean, nullable=False, server_default=text("false")),
     Column("reviewed_by", String(64)),
     Column("reviewed_at", UTCDateTime),
