@@ -45,6 +45,7 @@ log = logging.getLogger("complyline.sso")
 LOGIN_MINUTES = 10              # how long a person has to finish signing in at the provider
 EXCHANGE_SECONDS = 60           # how long the web app has to collect its session
 STARTS_PER_FIVE_MINUTES = 300   # per organisation
+STARTS_PER_ADDRESS = 20         # per caller address in the same five minutes, so one caller cannot use up the above
 # Signatures made with a shared secret ("HS…") or with none are never accepted.
 ALGORITHMS = ("RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512")
 ROLES_FOR_NEW_PEOPLE = ("submitter", "compliance", "legal")     # never administrator
@@ -185,6 +186,11 @@ def save_connection(org_id: str, *, issuer: str, client_id: str, client_secret: 
     with tx() as conn:
         if current:
             conn.execute(update(sso_connections).where(sso_connections.c.org_id == org_id).values(**values))
+            if current["issuer"] != issuer:
+                # Another provider knows people by other identities: the old links would never match again,
+                # and would stop everyone being recognised by email at the new one.
+                conn.execute(update(users).where(users.c.org_id == org_id, users.c.sso_subject != "")
+                             .values(sso_subject=""))
         else:
             conn.execute(insert(sso_connections).values(org_id=org_id, **values))
     _forget(issuer)
@@ -321,9 +327,31 @@ def _digest(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-def start(email: str) -> str:
+_starts_by_address: dict = {}
+_starts_lock = threading.Lock()
+
+
+def _count_start(ip: str) -> None:
+    """Refuse an address that keeps starting sign-ins. Held in memory: the API runs as one process."""
+    if not ip:
+        return
+    cutoff = time.monotonic() - 300
+    with _starts_lock:
+        if len(_starts_by_address) > 20_000:                     # never grows without bound
+            for key in [k for k, times in _starts_by_address.items() if not times or times[-1] < cutoff]:
+                del _starts_by_address[key]
+        times = [at for at in _starts_by_address.get(ip, ()) if at > cutoff]
+        if len(times) >= STARTS_PER_ADDRESS:
+            _starts_by_address[ip] = times
+            raise SSOError("Too many sign-ins were started. Try again in a few minutes.", "start: address rate limited", 429)
+        times.append(time.monotonic())
+        _starts_by_address[ip] = times
+
+
+def start(email: str, browser_hash: str, ip: str = "") -> str:
     """The provider address to send this person's browser to."""
     email = (email or "").strip().lower()
+    _count_start(ip)
     connection = connection_for_email(email)
     if not connection:
         raise SSOError("No company sign-in is set up for that email address. Sign in with your password, "
@@ -338,7 +366,7 @@ def start(email: str) -> str:
         if recent >= STARTS_PER_FIVE_MINUTES:
             raise SSOError("Too many sign-ins were started. Try again in a few minutes.", "start: rate limited", 429)
         conn.execute(insert(sso_logins).values(id=state, org_id=connection["org_id"], nonce=nonce,
-                                               code_verifier=verifier, created_at=now()))
+                                               code_verifier=verifier, created_at=now(), browser_hash=browser_hash))
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     query = urlencode({
         "response_type": "code", "client_id": connection["client_id"], "redirect_uri": redirect_uri(),
@@ -449,7 +477,17 @@ def _person(connection: dict, claims: dict) -> tuple:
             raise SSOError("Your account here has been deactivated. Ask your administrator.",
                            "person: deactivated", 403)
         if user:
-            if user["sso_subject"] != subject:
+            if user["sso_subject"] and user["sso_subject"] != subject:
+                # Found by email, but already tied to a different identity at the provider. Re-tying it
+                # silently would let whoever holds that address at the provider take the account over.
+                raise SSOError("This account is linked to a different company sign-in identity. Ask your "
+                               "administrator to unlink it under Settings, People.",
+                               "person: address is linked to another provider identity", 403)
+            if not user["sso_subject"]:
+                if user["role"] == "admin" and claims.get("email_verified") is not True:
+                    raise SSOError("An administrator account is linked to company sign-in only when the provider "
+                                   "confirms the email address. Sign in with your password.",
+                                   "person: administrator not linked without a verified address", 403)
                 repo.link_sso_subject(user["id"], subject)
             return user, False
         name = str(claims.get("name") or "").strip()[:200] or email.split("@")[0]
@@ -481,7 +519,7 @@ def _finish(login: dict, state: str, code: str, error: str) -> dict:
         raise SSOError("Company sign-in is turned off for your organisation.", "callback: connection off", 403)
     if error or not code:
         raise SSOError("The provider did not sign you in. Try again, or ask your administrator.",
-                       f"callback: provider answered {error[:80] or 'without a code'}", 401)
+                       f"callback: provider answered {_error_code(error) or 'without a code'}", 401)
     metadata = discover(connection["issuer"])
     claims = _verified_claims(connection, metadata, _id_token(connection, metadata, code, login["code_verifier"]),
                               login["nonce"])
@@ -493,14 +531,25 @@ def _finish(login: dict, state: str, code: str, error: str) -> dict:
     return {"code": handover, "user": user, "created": created, "org_id": connection["org_id"]}
 
 
-def exchange(code: str) -> dict:
-    """Swap the one-time code for the person it was issued to. Works once, for a minute."""
+def _error_code(error: str) -> str:
+    """The provider's error code if it looks like one (access_denied, login_required…); anything else is not recorded."""
+    return error if re.fullmatch(r"[a-z_]{1,40}", error or "") else ("an error" if error else "")
+
+
+def exchange(code: str, browser_key: str = "") -> dict:
+    """Swap the one-time code for the person it was issued to. Works once, for a minute, and only
+    in the browser that started the sign-in."""
     if not code or len(code) > 200:
         raise SSOError("That sign-in could not be completed. Start again.", "exchange: no code", 401)
     with tenancy.scoped(None), tx() as conn:
         row = one_row(conn.execute(select(sso_logins).where(sso_logins.c.exchange_hash == _digest(code))))
         if not row or row["exchanged_at"] is not None or not row["user_id"]:
             raise SSOError("That sign-in could not be completed. Start again.", "exchange: unknown or used code", 401)
+        # Someone else's sign-in, sent as a link, must not sign this browser in to their account.
+        if not row["browser_hash"] or not hmac.compare_digest(
+                hashlib.sha256((browser_key or "").encode()).hexdigest(), row["browser_hash"]):
+            raise SSOError("That sign-in was not started in this browser. Start again.",
+                           "exchange: not the browser that started it", 401)
         taken = conn.execute(update(sso_logins).where(sso_logins.c.id == row["id"], sso_logins.c.exchanged_at.is_(None))
                              .values(exchanged_at=now())).rowcount
         used_at = conn.execute(select(sso_logins.c.used_at).where(sso_logins.c.id == row["id"])).scalar()

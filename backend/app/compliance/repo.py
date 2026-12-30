@@ -1,5 +1,7 @@
 """Results of an analysis (findings, conflicts) and the review decisions on them."""
-from sqlalchemy import case, delete, func, insert, select, update
+from typing import Optional
+
+from sqlalchemy import and_, case, delete, func, insert, select, update
 
 from backend.app.platform.db import all_rows, new_id, now, tx
 from backend.app.platform.schema import conflicts, findings, reviews, submissions, users
@@ -125,8 +127,11 @@ def get_reviews(submission_id: str) -> list:
             .where(reviews.c.submission_id == submission_id).order_by(reviews.c.reviewed_at.desc())))
 
 
-def get_analytics(org_id: str) -> dict:
+def get_analytics(org_id: str, submitted_by: Optional[str] = None) -> dict:
+    """Counts for the dashboard. With `submitted_by`, only that person's documents."""
     mine = submissions.c.org_id == org_id
+    if submitted_by:
+        mine = and_(mine, submissions.c.submitted_by == submitted_by)
     with tx() as conn:
         by_status = dict(conn.execute(
             select(submissions.c.status, func.count()).where(mine).group_by(submissions.c.status)).all())

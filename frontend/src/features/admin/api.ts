@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api/client";
-import type { AuditChain, AuditEntry, Operations, Role, SecurityOverview, SsoConnection, User } from "@/lib/api/types";
+import type { AccuracyOverview, AuditChain, AuditEntry, Operations, Role, SecurityOverview, SsoConnection, User } from "@/lib/api/types";
 
 export function useAuditLog() {
   return useQuery({
@@ -40,6 +40,9 @@ export const useSetUserActive = () =>
   useUserChange(({ id, active }: { id: string; active: boolean }) => api.post(`/auth/users/${id}/active`, { active }));
 export const useResetPassword = () =>
   useUserChange(({ id, password }: { id: string; password: string }) => api.post(`/auth/users/${id}/reset-password`, { password }));
+
+/** Forget which identity at the provider an account is tied to; the next company sign-in ties it afresh. */
+export const useUnlinkSso = () => useUserChange((id: string) => api.post(`/auth/users/${id}/unlink-sso`));
 
 export function useTestSlack() {
   return useMutation({ mutationFn: () => api.post<{ ok: boolean }>("/settings/test-slack") });
@@ -89,4 +92,23 @@ export const useRemoveSso = () => useSsoChange(() => api.delete<SsoConnection>("
 
 export function useTestSso() {
   return useMutation({ mutationFn: (issuer: string) => api.post<{ ok: boolean; detail: string }>("/admin/sso/test", { issuer }) });
+}
+
+const ACCURACY = ["accuracy"] as const;
+
+/** The accuracy check. Refreshes every five seconds while a run is in progress. */
+export function useAccuracy() {
+  return useQuery({
+    queryKey: ACCURACY,
+    queryFn: ({ signal }) => api.get<AccuracyOverview>("/accuracy", signal),
+    refetchInterval: (query) => (query.state.data?.running ? 5_000 : false),
+  });
+}
+
+export function useStartAccuracyRun() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post<{ id: string }>("/accuracy/runs"),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ACCURACY }),
+  });
 }

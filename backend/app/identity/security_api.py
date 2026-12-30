@@ -5,12 +5,14 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 
+from backend.app.accuracy import repo as accuracy_runs
 from backend.app.identity import repo, sso
 from backend.app.identity.deps import require_roles, sanitize_user
 from backend.app.identity.schemas import SSOConnectionRequest, SSOTestRequest
 from backend.app.platform import audit, db, evidence
 from backend.app.platform.audit import log_action
 from backend.app.platform.config import get_settings
+from backend.app.platform.limits import client_ip
 from backend.app.platform.security import MIN_PASSWORD_LENGTH
 from backend.app.regulations import kb
 
@@ -18,8 +20,7 @@ router = APIRouter(prefix="/api/admin", tags=["security"])
 admin = require_roles("admin")
 
 
-def _ip(request: Request) -> str:
-    return request.client.host if request.client else ""
+_ip = client_ip
 
 
 @router.get("/sso")
@@ -74,6 +75,8 @@ def _settings_in_force(org_id: str) -> dict:
         "single_sign_on": {key: connection.get(key) for key in
                            ("configured", "issuer", "domains", "default_role", "enabled", "required")},
         "organisation_separation": db.isolation_status(),
+        "review": {"second_person_required": settings.second_person_review,
+                   "decisions_wait_for_analysis": True},
         "audit_log": {"append_only": True, "sealed": "SHA-256 hash chain per organisation"},
         "transport": {
             "https_required": settings.is_production, "browser_origins_allowed": list(settings.frontend_origins),
@@ -92,6 +95,20 @@ def security_overview(user: dict = Depends(admin)):
             "sso": sso.public_view(sso.get_connection(user["org_id"]))}
 
 
+def _latest_accuracy(org_id: str):
+    run = accuracy_runs.latest_finished(org_id)
+    if not run:
+        return None
+    return {"run_at": run["started_at"], "set_version": run["set_version"], "model": run["model"],
+            "regulation_library_loaded": bool(run["library_loaded"]), "summary": run["summary"],
+            "documents": [{"document": result["title"], "status": result["status"],
+                           "planted_problems": [{"problem": problem["what"], "rule": problem["citation"],
+                                                 "caught": problem["caught"], "rated": problem.get("severity")}
+                                                for problem in result["problems"]],
+                           "false_alarms": [finding["issue"] for finding in result["false_alarms"]]}
+                          for result in run["results"] or []]}
+
+
 @router.get("/evidence-pack")
 def evidence_pack(request: Request, days: int = 90, user: dict = Depends(admin)):
     """A ZIP for an auditor: the sealed audit log for the period, who has access, the settings in force."""
@@ -102,7 +119,7 @@ def evidence_pack(request: Request, days: int = 90, user: dict = Depends(admin))
     pack = evidence.build(
         organisation=user.get("company") or "", org_id=user["org_id"], prepared_by=user["email"], days=days,
         since=db.now() - timedelta(days=days), people=people, settings_in_force=_settings_in_force(user["org_id"]),
-        sources=kb.list_sources(user["org_id"]))
+        sources=kb.list_sources(user["org_id"]), accuracy=_latest_accuracy(user["org_id"]))
     name = f"complyline-evidence-{db.now():%Y-%m-%d}.zip"
     return Response(pack, media_type="application/zip",
                     headers={"Content-Disposition": f'attachment; filename="{name}"'})

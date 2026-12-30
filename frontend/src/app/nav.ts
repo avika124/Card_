@@ -50,6 +50,7 @@ export const SETTINGS_TABS: PageTab[] = [
   { to: "/settings/market-sources", label: "Market sources", roles: ["admin"] },
   { to: "/settings/system", label: "System status", roles: ["admin"] },
   { to: "/settings/audit-log", label: "Audit log", roles: REVIEWERS },
+  { to: "/settings/accuracy", label: "Accuracy check", roles: REVIEWERS },
 ];
 
 /** The bar across the top, left to right. */
@@ -62,7 +63,7 @@ export const NAVIGATION: NavItem[] = [
   { to: "/library", label: "Library", pages: LIBRARY_TABS },
   { to: "/reports", label: "Reports", roles: REVIEWERS },
   // Reviewers who are not administrators see one page of Settings: the audit log.
-  { to: "/settings", label: "Settings", roles: REVIEWERS, labelFor: { compliance: "Audit log", legal: "Audit log" }, pages: SETTINGS_TABS },
+  { to: "/settings", label: "Settings", roles: REVIEWERS, labelFor: { compliance: "Records", legal: "Records" }, pages: SETTINGS_TABS },
 ];
 
 export function tabsFor(tabs: PageTab[], role: Role): PageTab[] {

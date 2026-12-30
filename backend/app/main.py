@@ -17,6 +17,7 @@ from backend.app.platform.config import REPO_ROOT
 load_dotenv(REPO_ROOT / ".env")
 
 from backend.app import registry  # noqa: E402,F401  (registers the background jobs)
+from backend.app.accuracy.api import router as accuracy_router  # noqa: E402
 from backend.app.compliance.api import router as compliance_router  # noqa: E402
 from backend.app.compliance.jobs import requeue_lost_analyses  # noqa: E402
 from backend.app.documents.api import router as documents_router  # noqa: E402
@@ -28,6 +29,7 @@ from backend.app.offers.api import router as offers_router  # noqa: E402
 from backend.app.platform import db, jobs, legacy_import  # noqa: E402
 from backend.app.platform.api import router as platform_router  # noqa: E402
 from backend.app.platform.config import get_settings  # noqa: E402
+from backend.app.platform.limits import BodyLimit  # noqa: E402
 from backend.app.platform.logs import configure_logging  # noqa: E402
 from backend.app.pricing.api import router as pricing_router  # noqa: E402
 from backend.app.regulations.api import router as regulations_router  # noqa: E402
@@ -74,12 +76,8 @@ def create_app() -> FastAPI:
     )
 
     @app.middleware("http")
-    async def _limits_and_headers(request: Request, call_next):
-        """Refuse oversized requests before they are read, and set safe response headers."""
-        declared = request.headers.get("content-length")
-        if declared and declared.isdigit() and int(declared) > settings.max_request_mb * 1024 * 1024:
-            return JSONResponse({"detail": f"Request is larger than the {settings.max_request_mb} MB limit."},
-                                status_code=413)
+    async def _safe_headers(request: Request, call_next):
+        """Set safe response headers."""
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
@@ -88,6 +86,9 @@ def create_app() -> FastAPI:
         if settings.is_production:
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response
+
+    app.add_middleware(BodyLimit, max_bytes=settings.max_request_mb * 1024 * 1024,
+                       message=f"Request is larger than the {settings.max_request_mb} MB limit.")
 
     # Only the sites listed in FRONTEND_ORIGIN may call the API from a browser. Sessions
     # travel in the Authorization header, not in cookies, so credentials are not allowed.
@@ -119,7 +120,7 @@ def create_app() -> FastAPI:
         return {"name": "ComplyLine API", "version": VERSION, "docs": "/docs" if settings.enable_api_docs else None}
 
     for router in (platform_router, identity_router, security_router, documents_router, compliance_router, regulations_router,
-                   pricing_router, market_router, offers_router):
+                   pricing_router, market_router, offers_router, accuracy_router):
         app.include_router(router)
     return app
 

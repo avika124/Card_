@@ -22,6 +22,7 @@ import logging
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from html import escape
 from typing import Optional
 
 import requests
@@ -171,7 +172,10 @@ def _email_template(title: str, body: str, cta_text: str = "", cta_url: str = ""
 
 
 def email_submission_received(user_email: str, user_name: str, submission_title: str, submission_id: str) -> bool:
-    body = f"<p>Hi {user_name},</p><p>Your document <strong>{submission_title}</strong> has been submitted for compliance review. You'll receive a notification when a decision is made.</p>"
+    # Typed by people: shown as text, never read as markup.
+    user_name_shown = escape(user_name or "")
+    submission_title_shown = escape(submission_title or "")
+    body = f"<p>Hi {user_name_shown},</p><p>Your document <strong>{submission_title_shown}</strong> has been submitted for compliance review. You'll receive a notification when a decision is made.</p>"
     html = _email_template("Submission Received", body, "View Submission", f"{_app_url()}?page=my_submissions&id={submission_id}")
     return _send_email(user_email, f"Compliance Review: {submission_title}", html)
 
@@ -183,23 +187,31 @@ def email_review_decision(user_email: str, user_name: str, submission_title: str
     decision_label = icons.get(decision, decision.upper())
     color = {"approved": "#2E7D32", "rejected": "#C00000",
              "escalated": "#BF8F00", "in_review": "#1565C0"}.get(decision, "#333")
+    # Typed by people: shown as text, never read as markup.
+    user_name_shown = escape(user_name or "")
+    submission_title_shown = escape(submission_title or "")
+    notes_shown = escape(notes or "")
     body = f"""
-    <p>Hi {user_name},</p>
-    <p>A review decision has been made for <strong>{submission_title}</strong>:</p>
+    <p>Hi {user_name_shown},</p>
+    <p>A review decision has been made for <strong>{submission_title_shown}</strong>:</p>
     <p style="font-size:18px;font-weight:bold;color:{color};">{decision_label}</p>
-    {"<p><strong>Reviewer notes:</strong> " + notes + "</p>" if notes else ""}
+    {"<p><strong>Reviewer notes:</strong> " + notes_shown + "</p>" if notes else ""}
     """
     html = _email_template(f"Review Decision: {decision.upper()}", body, "View Details", f"{_app_url()}?page=my_submissions&id={submission_id}")
     return _send_email(user_email, f"Compliance Decision: {submission_title} — {decision.upper()}", html)
 
 
 def email_reg_change(user_email: str, user_name: str, regulation: str, source_name: str, url: str) -> bool:
+    # Typed by people: shown as text, never read as markup.
+    user_name_shown = escape(user_name or "")
+    source_name_shown = escape(source_name or "")
+    regulation_shown = escape(regulation or "")
     body = f"""
-    <p>Hi {user_name},</p>
-    <p>A change has been detected on <strong>{source_name}</strong> ({regulation.upper()}).</p>
+    <p>Hi {user_name_shown},</p>
+    <p>A change has been detected on <strong>{source_name_shown}</strong> ({regulation_shown.upper()}).</p>
     <p>Please review your approved marketing materials and policies to ensure they remain compliant with the updated guidance.</p>
     """
-    html = _email_template(f"⚠️ Regulatory Change: {regulation.upper()}", body, "View Change", url)
+    html = _email_template(f"⚠️ Regulatory Change: {regulation_shown.upper()}", body, "View Change", url)
     return _send_email(user_email, f"Regulatory Change Detected: {regulation.upper()}", html)
 
 

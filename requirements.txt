@@ -25,6 +25,10 @@ pypdf>=4.0
 requests>=2.31
 beautifulsoup4>=4.12
 
+# Reading pricing terms out of uploaded documents with a time limit: the standard `re` has none,
+# and holds up every other request while a slow search runs.
+regex>=2024.4.16
+
 # PDF export of built offers (Word export uses python-docx above)
 reportlab>=4.0
 

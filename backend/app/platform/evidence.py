@@ -9,6 +9,7 @@ import io
 import json
 import zipfile
 from datetime import datetime
+from typing import Optional
 
 from backend.app.platform import audit
 
@@ -62,6 +63,8 @@ if __name__ == "__main__":
     sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "audit-log.jsonl"))
 '''
 
+MAX_ENTRIES = 100_000        # in one pack; a pack that reaches it says so at the top of its README
+
 _README = """ComplyLine evidence pack
 =======================
 
@@ -79,6 +82,8 @@ verify_audit_log.py      A short script that re-checks the seals in audit-log.js
 access-review.csv        Everyone with an account: role, whether active, how they sign in, last sign-in.
 security-settings.json   The security settings in force at export. It contains no passwords or keys.
 library-sources.csv      The regulation sources the reviews draw on.
+accuracy-check.json      The latest accuracy check: how many deliberately planted problems the analysis
+                         found in the test documents, and its false alarms. Empty if none has been run.
 
 How the audit log is protected
 ------------------------------
@@ -121,8 +126,8 @@ def _text(value) -> str:
 
 
 def build(*, organisation: str, org_id: str, prepared_by: str, days: int, since: datetime, people: list,
-          settings_in_force: dict, sources: list) -> bytes:
-    entries = audit.get_audit_log(org_id, limit=100_000, since=since)
+          settings_in_force: dict, sources: list, accuracy: Optional[dict] = None) -> bytes:
+    entries = audit.get_audit_log(org_id, limit=MAX_ENTRIES, since=since)
     chain = audit.verify_chain(org_id)
     sealed_fields = audit._SEALED + ("entry_hash",)
     lines = []
@@ -140,6 +145,10 @@ def build(*, organisation: str, org_id: str, prepared_by: str, days: int, since:
     if chain["unsealed_entries"]:
         unsealed = (f"\n{chain['unsealed_entries']} older entries were written before sealing was introduced. They are "
                     "in audit-log.csv with an empty seal and are not covered by the check.\n")
+    if len(entries) >= MAX_ENTRIES:
+        # Never let a pack look complete when it is not.
+        unsealed += (f"\nINCOMPLETE: the period holds more than {MAX_ENTRIES:,} entries and only the most recent "
+                     f"{MAX_ENTRIES:,} are in this pack. Export a shorter period for the rest.\n")
     readme = _README.format(organisation=organisation, prepared=chain["checked_at"], prepared_by=prepared_by,
                             days=days, head=chain["head_hash"] or "(no sealed entries yet)", result=result,
                             unsealed=unsealed)
@@ -158,6 +167,8 @@ def build(*, organisation: str, org_id: str, prepared_by: str, days: int, since:
               _text(p.get("created_at")), _text(p.get("last_login"))] for p in people]),
         "security-settings.json": json.dumps(settings_in_force, indent=2, default=_text),
         "library-sources.csv": _csv(["source"], [[source] for source in sources]),
+        "accuracy-check.json": json.dumps(
+            accuracy or {"note": "No accuracy check has been run for this organisation."}, indent=2, default=_text),
     }
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:

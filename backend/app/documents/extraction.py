@@ -1,14 +1,17 @@
 """Reading uploaded documents safely: size and type limits, then text extraction."""
 from __future__ import annotations
 
+import io
 import os
 import re
 import subprocess
 import tempfile
+import zipfile
 from pathlib import Path
 from typing import Optional
 
 from fastapi import HTTPException, UploadFile
+from starlette.concurrency import run_in_threadpool
 
 from backend.app.platform.config import get_settings
 
@@ -16,6 +19,11 @@ DOCUMENT_TYPES = (".txt", ".pdf", ".docx")
 REFERENCE_TYPES = (".txt", ".md", ".pdf", ".docx")
 MAX_PDF_PAGES = 1000
 PANDOC_TIMEOUT_SECONDS = 60
+PANDOC_MEMORY = "512m"                   # pandoc's own heap limit; it exits instead of growing past this
+# A .docx is a zip. These bound what one may unpack to, whatever its size on the wire.
+MAX_DOCX_UNPACKED_BYTES = 40 * 1024 * 1024
+MAX_DOCX_TEXT_BYTES = 12 * 1024 * 1024    # the XML inside: the text itself, which is what the reader has to walk
+MAX_DOCX_PARTS = 2000
 _CHUNK = 1024 * 1024
 
 
@@ -53,7 +61,8 @@ async def read_upload(file: UploadFile, allowed: tuple[str, ...] = DOCUMENT_TYPE
     if not data:
         raise HTTPException(400, "The uploaded file is empty.")
 
-    text = extract_text(bytes(data), suffix)
+    # Reading a PDF or a Word file can take seconds: do it on a worker thread so other requests keep being served.
+    text = await run_in_threadpool(extract_text, bytes(data), suffix)
     return name, check_text_length(text)
 
 
@@ -71,9 +80,24 @@ def extract_text(data: bytes, suffix: str) -> str:
     if suffix == ".docx":
         if not data.startswith(b"PK"):
             raise HTTPException(400, "That file is not a valid Word (.docx) document.")
+        _check_docx_size(data)
         return _with_temp_file(data, suffix, _docx_text)
 
     raise HTTPException(400, f"Unsupported file type: {suffix}")
+
+
+def _check_docx_size(data: bytes) -> None:
+    """Refuse a Word file built to unpack into far more than it weighs, before anything unpacks it."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            parts = archive.infolist()
+    except (zipfile.BadZipFile, ValueError, OSError):
+        raise HTTPException(400, "That file is not a valid Word (.docx) document.") from None
+    markup = sum(part.file_size for part in parts if part.filename.lower().endswith((".xml", ".rels")))
+    if (len(parts) > MAX_DOCX_PARTS or markup > MAX_DOCX_TEXT_BYTES
+            or sum(part.file_size for part in parts) > MAX_DOCX_UNPACKED_BYTES):
+        raise HTTPException(413, "That Word document is too large to read once unpacked. "
+                                 "Save it as a PDF, or paste the text instead.")
 
 
 def _with_temp_file(data: bytes, suffix: str, reader) -> str:
@@ -106,8 +130,8 @@ def _pdf_text(path: str) -> str:
 def _docx_text(path: str) -> str:
     try:
         # Fixed command, no shell; pandoc runs sandboxed on a temp file we wrote.
-        result = subprocess.run(["pandoc", "--sandbox", path, "-t", "plain"], capture_output=True, text=True,  # noqa: S603,S607
-                                timeout=PANDOC_TIMEOUT_SECONDS)
+        result = subprocess.run(["pandoc", "+RTS", f"-M{PANDOC_MEMORY}", "-RTS", "--sandbox", path, "-t", "plain"],  # noqa: S603,S607
+                                capture_output=True, text=True, timeout=PANDOC_TIMEOUT_SECONDS)
     except FileNotFoundError:
         raise HTTPException(500, "Word documents cannot be read on this server (pandoc is not installed).") from None
     except subprocess.TimeoutExpired:

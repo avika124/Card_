@@ -22,6 +22,10 @@ CLIENT_SECRET = "s3cret-from-the-provider-0123456789"
 RETURN_ADDRESS = "http://localhost:8000/api/auth/sso/callback"
 APP = "https://app.example.com"
 
+# What a browser keeps to itself while a sign-in is away at the provider, and the hash it sends first.
+KEY = "browser-key-" + "k" * 32
+KEY_HASH = hashlib.sha256(KEY.encode()).hexdigest()
+
 
 class Provider:
     def __init__(self, web, issuer=ISSUER):
@@ -53,7 +57,7 @@ class Provider:
         assert "openid" in query["scope"].split() and len(query["state"]) >= 32 and len(query["nonce"]) >= 32
         code = f"code-{len(self.codes) + 1}"
         self.codes[code] = {"challenge": query["code_challenge"], "claims": {
-            "iss": self.issuer, "aud": CLIENT_ID, "sub": f"subject-of-{email}", "email": email, "email_verified": True,
+            "iss": self.issuer, "aud": CLIENT_ID, "sub": claims.pop("sub", None) or f"subject-of-{email.lower()}", "email": email, "email_verified": True,
             "name": email.split("@")[0].title(), "nonce": query["nonce"], "iat": int(time.time()),
             "exp": int(time.time()) + 300, **claims}}
         return query["state"], code
@@ -98,7 +102,7 @@ def _connect(client, headers, **changes):
 
 
 def _start(client, email):
-    reply = client.post("/api/auth/sso/start", json={"email": email})
+    reply = client.post("/api/auth/sso/start", json={"email": email, "browser_key_hash": KEY_HASH})
     assert reply.status_code == 200, reply.text
     return reply.json()["url"]
 
@@ -120,7 +124,7 @@ def _sign_in(client, provider, email, **claims):
 def _session(client, provider, email, **claims):
     landed = _sign_in(client, provider, email, **claims)
     assert "code" in landed, landed
-    reply = client.post("/api/auth/sso/exchange", json={"code": landed["code"]})
+    reply = client.post("/api/auth/sso/exchange", json={"code": landed["code"], "browser_key": KEY})
     assert reply.status_code == 200, reply.text
     return reply.json()
 
@@ -181,7 +185,7 @@ def test_someone_who_already_has_an_account_keeps_it(client, auth, connected):
     # If the provider later reports a new address for the same person, it is still the same account.
     state, code = connected.approve(_start(client, COMPLIANCE), "renamed@company.com", sub=f"subject-of-{COMPLIANCE}")
     landed = _return(client, state, code)
-    assert client.post("/api/auth/sso/exchange", json={"code": landed["code"]}).json()["user"]["id"] == before["id"]
+    assert client.post("/api/auth/sso/exchange", json={"code": landed["code"], "browser_key": KEY}).json()["user"]["id"] == before["id"]
 
 
 def test_each_step_works_once(client, auth, connected):
@@ -191,10 +195,10 @@ def test_each_step_works_once(client, auth, connected):
     replay = _return(client, state, code)
     assert "code" not in replay and "already used" in replay["error"]
     # ...and neither can the web app's one-time code.
-    assert client.post("/api/auth/sso/exchange", json={"code": landed["code"]}).status_code == 200
-    assert client.post("/api/auth/sso/exchange", json={"code": landed["code"]}).status_code == 401
-    assert client.post("/api/auth/sso/exchange", json={"code": "made-up"}).status_code == 401
-    assert client.post("/api/auth/sso/exchange", json={"code": ""}).status_code == 401
+    assert client.post("/api/auth/sso/exchange", json={"code": landed["code"], "browser_key": KEY}).status_code == 200
+    assert client.post("/api/auth/sso/exchange", json={"code": landed["code"], "browser_key": KEY}).status_code == 401
+    assert client.post("/api/auth/sso/exchange", json={"code": "made-up", "browser_key": KEY}).status_code == 401
+    assert client.post("/api/auth/sso/exchange", json={"code": "", "browser_key": KEY}).status_code == 401
 
 
 def test_a_sign_in_that_takes_too_long_is_refused(client, auth, connected):
@@ -213,7 +217,7 @@ def test_a_sign_in_that_takes_too_long_is_refused(client, auth, connected):
     landed = _sign_in(client, connected, "slow@company.com")
     with tenancy.scoped(None), tx() as conn:
         conn.execute(update(sso_logins).values(used_at=now() - timedelta(minutes=2)))
-    assert client.post("/api/auth/sso/exchange", json={"code": landed["code"]}).status_code == 401
+    assert client.post("/api/auth/sso/exchange", json={"code": landed["code"], "browser_key": KEY}).status_code == 401
 
 
 def test_a_made_up_or_missing_state_is_refused(client, auth, connected):
@@ -353,13 +357,13 @@ def test_turning_it_off_stops_sign_ins(client, auth, connected):
     assert _connect(client, auth(ADMIN), enabled=False, required=True, client_secret="").status_code == 200
     assert client.get("/api/admin/sso", headers=auth(ADMIN)).json()["required"] is False     # off cannot be required
     assert "turned off" in _return(client, state, code)["error"]
-    assert client.post("/api/auth/sso/start", json={"email": "late@company.com"}).status_code == 404
+    assert client.post("/api/auth/sso/start", json={"email": "late@company.com", "browser_key_hash": KEY_HASH}).status_code == 404
     assert client.post("/api/auth/login", json={"email": COMPLIANCE, "password": DEMO_PASSWORD}).status_code == 200
 
 
 def test_an_address_with_no_connection_is_told_to_use_a_password(client, auth, connected):
     for email in ("someone@unconnected.example", "not-an-address", ""):
-        reply = client.post("/api/auth/sso/start", json={"email": email})
+        reply = client.post("/api/auth/sso/start", json={"email": email, "browser_key_hash": KEY_HASH})
         assert reply.status_code == 404 and "password" in reply.json()["detail"]
 
 
@@ -400,7 +404,7 @@ def test_only_an_administrator_sets_it_up_and_the_secret_never_comes_back(client
 
     assert client.delete("/api/admin/sso", headers=auth(ADMIN)).json()["configured"] is False
     assert client.delete("/api/admin/sso", headers=auth(ADMIN)).status_code == 404
-    assert client.post("/api/auth/sso/start", json={"email": "kept@company.com"}).status_code == 404
+    assert client.post("/api/auth/sso/start", json={"email": "kept@company.com", "browser_key_hash": KEY_HASH}).status_code == 404
 
 
 @pytest.mark.parametrize("changes, message", [
@@ -458,7 +462,7 @@ def test_the_connection_test_reports_what_is_wrong(client, auth, provider, web):
 def test_a_provider_whose_endpoints_are_not_https_is_not_used(client, auth, provider):
     provider.metadata_extra = {"token_endpoint": "http://login.acme-idp.example/token"}
     assert _connect(client, auth(ADMIN)).status_code == 200
-    reply = client.post("/api/auth/sso/start", json={"email": "anyone@company.com"})
+    reply = client.post("/api/auth/sso/start", json={"email": "anyone@company.com", "browser_key_hash": KEY_HASH})
     assert reply.status_code == 502
 
 
@@ -470,3 +474,74 @@ def test_a_changed_secret_key_asks_for_the_client_secret_again(client, auth, con
     assert client.get("/api/admin/sso", headers=auth(ADMIN)).json()["secret_readable"] is False
     landed = _sign_in(client, connected, "anyone@company.com")
     assert "client secret entered again" in landed["error"]
+
+
+# ── Found by an independent security review ─────────────────────────────────
+
+def test_a_sign_in_finishes_only_in_the_browser_that_started_it(client, connected):
+    """Someone who starts a sign-in to their own account and sends you the link must not sign your browser in as them."""
+    landed = _sign_in(client, connected, "sender@company.com")
+    for wrong in ("another-browsers-value-0123456789", "x" * 16):
+        refused = client.post("/api/auth/sso/exchange", json={"code": landed["code"], "browser_key": wrong})
+        assert refused.status_code == 401 and "not started in this browser" in refused.json()["detail"]
+    assert client.post("/api/auth/sso/exchange", json={"code": landed["code"]}).status_code == 422      # no value at all
+    assert client.post("/api/auth/sso/start", json={"email": "sender@company.com"}).status_code == 422   # nor a start without its hash
+    # The browser that started it is unaffected by the attempts.
+    assert client.post("/api/auth/sso/exchange", json={"code": landed["code"], "browser_key": KEY}).status_code == 200
+
+
+def test_an_account_is_not_handed_to_a_different_identity_that_carries_its_address(client, auth, connected):
+    first = _session(client, connected, "pat@company.com")["user"]
+    # Someone else at the provider now carries Pat's address (re-used, or set by hand).
+    taken = _sign_in(client, connected, "pat@company.com", sub="a-different-person")
+    assert "code" not in taken and "linked to a different company sign-in identity" in taken["error"]
+
+    # An administrator can unlink the account when the change is genuine; it ends Pat's sessions.
+    admin = auth(ADMIN)
+    assert client.post(f"/api/auth/users/{first['id']}/unlink-sso", headers=admin).status_code == 200
+    assert client.post(f"/api/auth/users/{first['id']}/unlink-sso", headers=admin).status_code == 400      # nothing left to unlink
+    assert "unlink_sso" in _actions(client, auth)
+    again = _session(client, connected, "pat@company.com", sub="a-different-person")["user"]
+    assert again["id"] == first["id"]
+
+
+def test_an_administrator_is_linked_only_when_the_provider_confirms_the_address(client, auth, connected):
+    unconfirmed = _sign_in(client, connected, ADMIN, email_verified=None)
+    assert "code" not in unconfirmed and "Sign in with your password" in unconfirmed["error"]
+    confirmed = _session(client, connected, ADMIN)
+    assert confirmed["user"]["role"] == "admin" and confirmed["user"]["sign_in"] == "both"
+    # A reviewer's account is linked on the provider's word alone, as before.
+    assert _session(client, connected, COMPLIANCE, email_verified=None)["user"]["email"] == COMPLIANCE
+
+
+def test_changing_the_provider_forgets_the_old_links(client, auth, connected):
+    from backend.app.identity import repo
+    person = _session(client, connected, "pat@company.com")["user"]
+    assert repo.get_user(person["id"])["sso_subject"]
+    assert _connect(client, auth(ADMIN), issuer="https://login.new-idp.example").status_code == 200
+    assert not repo.get_user(person["id"])["sso_subject"]
+
+
+def test_only_a_recognised_error_code_from_the_provider_is_written_to_the_audit_log(client, auth, connected):
+    """Anyone can open the return address with any text after error=. That text must not reach the sealed log."""
+    def failed_with(error):
+        state = parse_qs(urlsplit(_start(client, "pat@company.com")).query)["state"][0]
+        landed = _return(client, state, "", error=error)
+        assert "code" not in landed
+        entries = client.get("/api/audit-log", headers=auth(ADMIN)).json()["entries"]
+        return next(entry["detail"] for entry in entries if entry["action"] == "sso_login_failed")
+
+    assert failed_with("access_denied") == "callback: provider answered access_denied"
+    assert failed_with("URGENT: your session expired, sign in at evil.example") == "callback: provider answered an error"
+
+
+def test_one_address_cannot_use_up_an_organisations_sign_in_starts(connected):
+    from backend.app.identity import sso
+    sso._starts_by_address.clear()
+    for _ in range(sso.STARTS_PER_ADDRESS):
+        sso.start("pat@company.com", KEY_HASH, "203.0.113.9")
+    with pytest.raises(sso.SSOError) as refused:
+        sso.start("pat@company.com", KEY_HASH, "203.0.113.9")
+    assert refused.value.status == 429
+    assert sso.start("pat@company.com", KEY_HASH, "198.51.100.7")           # everyone else carries on
+    sso._starts_by_address.clear()

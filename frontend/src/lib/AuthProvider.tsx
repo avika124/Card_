@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { api, getToken, onSessionEnd, setToken } from "@/lib/api/client";
 import type { Session, User } from "@/lib/api/types";
 import { AuthContext, REVIEWER_ROLES, type AuthValue } from "@/lib/auth";
+import { takeBrowserKey } from "@/lib/sso-key";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -45,7 +46,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return session.user;
       },
       async completeSso(code) {
-        const session = await api.post<Session>("/auth/sso/exchange", { code });
+        const browserKey = takeBrowserKey();
+        if (!browserKey) throw new Error("That sign-in was not started in this browser tab. Start again.");
+        const session = await api.post<Session>("/auth/sso/exchange", { code, browser_key: browserKey });
         queryClient.clear();
         setSession(session);
         return session.user;

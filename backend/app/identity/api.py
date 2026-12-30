@@ -14,6 +14,7 @@ from backend.app.identity.repo import (
     clear_failed_logins,
     count_active_admins,
     create_user,
+    end_sessions,
     get_user,
     get_user_by_email,
     get_users,
@@ -23,6 +24,7 @@ from backend.app.identity.repo import (
     require_password_change,
     set_password,
     set_user_active,
+    unlink_sso,
 )
 from backend.app.identity.schemas import (
     ChangePasswordRequest,
@@ -35,6 +37,7 @@ from backend.app.identity.schemas import (
 )
 from backend.app.platform.audit import log_action
 from backend.app.platform.config import get_settings
+from backend.app.platform.limits import client_ip
 from backend.app.platform.security import burn_time, password_problem, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -43,8 +46,7 @@ _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _BAD_LOGIN = "Invalid email or password."
 
 
-def _client_ip(request: Request) -> str:
-    return request.client.host if request.client else ""
+_client_ip = client_ip
 
 
 @router.post("/login")
@@ -103,7 +105,7 @@ def login(body: LoginRequest, request: Request):
 def sso_start(body: SSOStartRequest, request: Request):
     """Where to send this person's browser to sign in at their organisation's identity provider."""
     try:
-        return {"url": sso.start(body.email)}
+        return {"url": sso.start(body.email, body.browser_key_hash, _client_ip(request))}
     except sso.SSOError as error:
         if error.status != 404:
             log_action(None, body.email.strip().lower()[:320], "sso_start_failed", detail=error.reason,
@@ -133,7 +135,7 @@ def sso_exchange(body: SSOExchangeRequest, request: Request):
     """The web app swaps its one-time code for a session."""
     ip = _client_ip(request)
     try:
-        user = sso.exchange(body.code)
+        user = sso.exchange(body.code, body.browser_key)
     except sso.SSOError as error:
         log_action(None, None, "sso_login_failed", detail=error.reason, ip=ip)
         raise HTTPException(error.status, error.message) from None
@@ -145,6 +147,8 @@ def sso_exchange(body: SSOExchangeRequest, request: Request):
 
 @router.post("/logout")
 def logout(user: dict = Depends(get_current_user)):
+    # Signing out ends the session itself, on every device: a copied token stops working too.
+    end_sessions(user["id"])
     log_action(user["id"], user["email"], "logout")
     return {"ok": True}
 
@@ -196,7 +200,7 @@ def add_user(body: CreateUserRequest, user: dict = Depends(require_roles("admin"
                           body.password, must_change=True)
     except EmailTaken:
         raise HTTPException(400, "A user with that email address already exists.")
-    log_action(user["id"], user["email"], "create_user", "user", uid, email)
+    log_action(user["id"], user["email"], "create_user", "user", uid, f"{email} as {body.role}")
     return {"id": uid}
 
 
@@ -218,6 +222,18 @@ def set_active(user_id: str, body: SetActiveRequest, user: dict = Depends(requir
     set_user_active(target["id"], body.active)
     log_action(user["id"], user["email"], "activate_user" if body.active else "deactivate_user",
                "user", target["id"], target["email"])
+    return {"ok": True}
+
+
+@router.post("/users/{user_id}/unlink-sso")
+def unlink_company_sign_in(user_id: str, user: dict = Depends(require_roles("admin"))):
+    """Forget the provider identity an account is tied to, so the next company sign-in ties it afresh.
+    For someone whose account at the provider was re-created."""
+    target = _managed_user(user_id, user)
+    if not target.get("sso_subject"):
+        raise HTTPException(400, "That account is not linked to company sign-in.")
+    unlink_sso(target["id"])
+    log_action(user["id"], user["email"], "unlink_sso", "user", target["id"], target["email"])
     return {"ok": True}
 
 

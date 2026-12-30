@@ -19,6 +19,9 @@ import requests
 DEFAULT_TIMEOUT = 25
 DEFAULT_MAX_BYTES = 8 * 1024 * 1024
 MAX_REDIRECTS = 5
+TOTAL_TIMEOUT_FACTOR = 3        # the whole fetch may take this many times the per-wait timeout
+# Addresses that reach a private network through a translating gateway although they look public.
+_TRANSLATED = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1::/48"))
 _BLOCKED_SUFFIXES = (".local", ".localhost", ".internal", ".lan", ".home", ".corp", ".intranet")
 
 
@@ -83,29 +86,37 @@ def check_url(url: str) -> str:
             if _uses_proxy(url):
                 return url.strip()      # name resolution happens at the egress proxy, which enforces its own policy
             raise FetchError("refused", "refused: the host name could not be resolved") from None
-    if not addresses or any(not address.is_global for address in addresses):
+    if not addresses or any(not address.is_global or any(address in block for block in _TRANSLATED if address.version == 6)
+                            for address in addresses):
         raise FetchError("refused", "refused: internal addresses are not fetched")
     return url.strip()
 
 
 def fetch(url: str, *, headers: Optional[dict] = None, timeout: int = DEFAULT_TIMEOUT,
           max_bytes: int = DEFAULT_MAX_BYTES, retries: int = 2) -> Page:
-    """GET a public https page. Raises FetchError; never returns a partial page."""
+    """GET a public https page. Raises FetchError; never returns a partial page.
+
+    `timeout` bounds each wait for the server. The whole fetch, retries included, is bounded as well
+    (three times that): a server that sends a byte now and then never trips the first limit, and
+    would otherwise hold a worker for as long as it liked."""
     last: Optional[FetchError] = None
+    deadline = time.monotonic() + timeout * TOTAL_TIMEOUT_FACTOR
     for attempt in range(retries + 1):
         try:
-            return _fetch_once(url, headers or {}, timeout, max_bytes)
+            return _fetch_once(url, headers or {}, timeout, max_bytes, deadline)
         except FetchError as error:
             if error.kind not in ("timeout", "network"):
                 raise
             last = error
         if attempt < retries:
+            if time.monotonic() + 2 ** attempt >= deadline:
+                break
             time.sleep(2 ** attempt)
     assert last is not None
     raise last
 
 
-def _fetch_once(url: str, headers: dict, timeout: int, max_bytes: int) -> Page:
+def _fetch_once(url: str, headers: dict, timeout: int, max_bytes: int, deadline: Optional[float] = None) -> Page:
     current = check_url(url)
     with requests.Session() as session:
         for _ in range(MAX_REDIRECTS + 1):
@@ -131,6 +142,8 @@ def _fetch_once(url: str, headers: dict, timeout: int, max_bytes: int) -> Page:
                 try:
                     for chunk in resp.iter_content(64 * 1024):
                         size += len(chunk)
+                        if deadline is not None and time.monotonic() > deadline:
+                            raise FetchError("timeout", "the page was sent too slowly to read")
                         if size > max_bytes:
                             raise FetchError("too_large", f"page larger than {max_bytes // (1024 * 1024)} MB cap")
                         chunks.append(chunk)

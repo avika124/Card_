@@ -9,9 +9,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from backend.app.identity.deps import get_current_user, require_roles
+from backend.app.identity.repo import list_orgs
 from backend.app.market import monitor, repo, sources, wording
 from backend.app.market.disclosure import TERMS
 from backend.app.platform.audit import log_action
+from backend.app.platform.config import get_settings
 
 router = APIRouter(prefix="/api/market", tags=["market"])
 require_admin = require_roles("admin")
@@ -240,8 +242,22 @@ class SourceUpdate(BaseModel):
     is_active: bool
 
 
+def require_operator(user: dict = Depends(require_admin)) -> dict:
+    """
+    Who may change the list of competitor cards. The list, and the figures read from it, are shared by
+    every organisation on the service, so one organisation's administrator must not be able to change
+    what another sees. With a single organisation its administrators run the list; once there are
+    several, only the service's own administrator (ADMIN_EMAIL) does.
+    """
+    operator = get_settings().admin_email
+    if (operator and user["email"].lower() == operator) or len(list_orgs()) <= 1:
+        return user
+    raise HTTPException(403, "The competitor list is shared by every organisation on this service, "
+                             "so only the service operator can change it.")
+
+
 @router.post("/sources")
-def add_source(body: SourceRequest, user: dict = Depends(require_admin)):
+def add_source(body: SourceRequest, user: dict = Depends(require_operator)):
     try:
         source = sources.add_source(body.issuer, body.card_name, body.tier, body.marketing_url, body.terms_url)
     except sources.SourceError as error:
@@ -252,7 +268,7 @@ def add_source(body: SourceRequest, user: dict = Depends(require_admin)):
 
 
 @router.post("/sources/{card_key}/active")
-def update_source(card_key: str, body: SourceUpdate, user: dict = Depends(require_admin)):
+def update_source(card_key: str, body: SourceUpdate, user: dict = Depends(require_operator)):
     source = sources.set_active(card_key, body.is_active)
     if source is None:
         raise HTTPException(404, "That card is not on the list.")

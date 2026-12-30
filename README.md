@@ -143,6 +143,20 @@ background jobs (`jobs.py`). Areas reach the database, the AI model and the job 
   This needs a database user that is not a superuser; if yours is one, set `DATABASE_ROLE` to an ordinary
   role that owns the tables. Settings → Sign-in and security says whether it is in force. `TENANT_ISOLATION=off`
   switches the binding off. On the SQLite file only the application's own filters apply.
+- **Accuracy check.** Settings → Accuracy check runs a fixed set of short test documents with known
+  problems (`accuracy/cases.py`: 17 documents, 22 planted problems, 4 written to be clean) through the same
+  analysis as a submitted document, one AI call each, and scores the result by fixed rules
+  (`accuracy/scoring.py`): a planted problem counts as found when a finding quotes its passage or describes
+  what is missing under the expected regulation; a high or medium finding on a clean document is a false
+  alarm. Each run is kept with its date, model and test-set version, and the latest goes into the evidence
+  pack. The expected answers were written with the product and have not been reviewed by counsel.
+- **Limits that keep one request from stopping the service.** Request bodies are counted as they arrive
+  and cut off at `MAX_REQUEST_MB`; uploaded files are read on a worker thread; reading pricing terms out of
+  a document stops after three seconds; an outbound fetch has a total time limit. `docs/security.md`
+  section 6 lists what an internal review found and what is still open.
+- **Optional settings.** `SECOND_PERSON_REVIEW=true` stops a reviewer deciding a document they submitted
+  themselves. `CLIENT_IP_HEADER` names a header your hosting edge overwrites with the caller's address
+  (for example `CF-Connecting-IP`), for the sign-in limits and the audit log.
 - **Audit log.** Entries cannot be changed or removed (a database trigger refuses it). Each carries a
   SHA-256 hash of itself and of the entry before it, one chain per organisation, so an altered, removed
   or inserted entry is found and reported with its number. Administrators can download an evidence pack

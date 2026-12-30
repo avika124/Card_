@@ -15,7 +15,7 @@ import type { Role, User } from "@/lib/api/types";
 import { useUser } from "@/lib/auth";
 import { formatDateTime, formatRelative, ROLE_LABEL } from "@/lib/format";
 
-import { useAddUser, useResetPassword, useSetUserActive, useUsers } from "./api";
+import { useAddUser, useResetPassword, useSetUserActive, useUnlinkSso, useUsers } from "./api";
 
 const MIN_LENGTH = 12;
 const ROLE_HELP: Record<Role, string> = {
@@ -185,6 +185,7 @@ export default function UsersPage() {
   const me = useUser();
   const users = useUsers();
   const setActive = useSetUserActive();
+  const unlink = useUnlinkSso();
   const [adding, setAdding] = useState(false);
   const [resetting, setResetting] = useState<User | null>(null);
   const [deactivating, setDeactivating] = useState<User | null>(null);
@@ -200,6 +201,13 @@ export default function UsersPage() {
         onError: (error) => toast.error(`Could not update ${user.name}`, error.message),
       },
     );
+  }
+
+  function unlinkFrom(user: User) {
+    unlink.mutate(user.id, {
+      onSuccess: () => toast.success(`${user.name} unlinked`, "Their next company sign-in links the account again."),
+      onError: (error) => toast.error(`Could not unlink ${user.name}`, error.message),
+    });
   }
 
   return (
@@ -279,6 +287,11 @@ export default function UsersPage() {
                         <MenuItem onSelect={() => setResetting(user)}>
                           Reset password
                         </MenuItem>
+                        {(user.sign_in === "sso" || user.sign_in === "both") && (
+                          <MenuItem onSelect={() => unlinkFrom(user)}>
+                            Unlink company sign-in
+                          </MenuItem>
+                        )}
                         {user.is_active ? (
                           <MenuItem destructive disabled={user.id === me.id} onSelect={() => setDeactivating(user)}>
                             Deactivate

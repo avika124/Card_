@@ -12,6 +12,7 @@ from backend.app.documents.repo import get_submission, get_submissions
 from backend.app.identity.deps import get_current_user, require_reviewer
 from backend.app.identity.repo import get_user
 from backend.app.platform.audit import create_notification, get_audit_log, log_action
+from backend.app.platform.config import get_settings
 from backend.app.platform.notifier import dispatch
 
 router = APIRouter(prefix="/api", tags=["compliance"])
@@ -24,6 +25,11 @@ def review_submission(submission_id: str, body: ReviewDecisionRequest, user: dic
         raise HTTPException(404, "Submission not found.")
     if body.decision in ("rejected", "escalated") and not body.notes.strip():
         raise HTTPException(400, "Notes are required for reject/escalate decisions.")
+    own = submission["submitted_by"] == user["id"]
+    if own and get_settings().second_person_review:
+        raise HTTPException(403, "You submitted this document, so someone else has to decide it.")
+    if submission["status"] in ("analyzing", "failed"):
+        raise HTTPException(409, "This document has not been analysed yet, so it cannot be decided.")
 
     repo.create_review(submission_id, user["id"], body.decision, body.notes)
 
@@ -35,7 +41,9 @@ def review_submission(submission_id: str, body: ReviewDecisionRequest, user: dic
     dispatch("review_decision", submission=submission, decision=body.decision, reviewer_name=user["name"],
              notes=body.notes, submitter_email=submitter["email"] if submitter else None,
              submitter_name=submitter["name"] if submitter else None)
-    log_action(user["id"], user["email"], "review_decision", "submission", submission_id, body.decision)
+    # Deciding your own document is allowed unless SECOND_PERSON_REVIEW is on; either way the record says so.
+    log_action(user["id"], user["email"], "review_decision", "submission", submission_id,
+               f"{body.decision} (own submission)" if own else body.decision)
     return {"ok": True}
 
 
@@ -69,7 +77,8 @@ def download_submission_docx(submission_id: str, user: dict = Depends(get_curren
 
 @router.get("/analytics")
 def analytics(user: dict = Depends(get_current_user)):
-    return repo.get_analytics(user["org_id"])
+    # A submitter sees only their own documents everywhere else; the same holds for the counts.
+    return repo.get_analytics(user["org_id"], submitted_by=user["id"] if user["role"] == "submitter" else None)
 
 
 @router.get("/analytics/export/submissions")

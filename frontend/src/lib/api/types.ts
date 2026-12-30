@@ -173,6 +173,7 @@ export interface SecurityOverview {
   settings: {
     passwords: { minimum_length: number; stored_as: string };
     sign_in: { session_length_hours: number; lockout_after_failed_attempts: number; lockout_window_minutes: number };
+    review?: { second_person_required: boolean; decisions_wait_for_analysis: boolean };
     organisation_separation: { enforced: boolean; mode: "database" | "application"; detail: string };
     database: string;
     environment: string;
@@ -630,4 +631,93 @@ export interface OfferTemplate {
   sections: { key: string; title: string; blocks: TemplateBlock[] }[];
   note: string;
   wording_as_of: string | null;
+}
+
+// ── Accuracy check ──────────────────────────────────────────────────────────
+
+/** A finding as the accuracy check records it: enough to see what the analysis said. */
+export interface AccuracyFinding {
+  regulation: string;
+  severity: Severity;
+  issue: string;
+  regulatory_citation: string;
+  excerpt: string;
+}
+
+/** A problem that was deliberately put into a test document, and whether the analysis found it. */
+export interface AccuracyProblem {
+  key: string;
+  what: string;
+  citation: string;
+  regulation: string;
+  caught: boolean;
+  /** "quoted" the passage, or "described" something that is missing. */
+  how?: "quoted" | "described";
+  severity?: Severity;
+  filed_as_expected?: boolean;
+  finding?: AccuracyFinding;
+}
+
+export interface AccuracyResult {
+  key: string;
+  title: string;
+  /** A document written to contain no problems. */
+  control: boolean;
+  status: "done" | "error";
+  error?: string;
+  problems: AccuracyProblem[];
+  false_alarms: AccuracyFinding[];
+  minor_notes: AccuracyFinding[];
+  not_judged: AccuracyFinding[];
+}
+
+export interface AccuracySummary {
+  documents: number;
+  documents_done: number;
+  documents_failed: number;
+  planted: number;
+  caught: number;
+  caught_as_serious: number;
+  caught_under_expected_regulation: number;
+  missed: number;
+  controls: number;
+  controls_clean: number;
+  false_alarms: number;
+  not_judged: number;
+}
+
+export interface AccuracyRunBrief {
+  id: string;
+  status: "running" | "done" | "failed";
+  set_version: string;
+  model: string;
+  library_loaded: boolean;
+  started_at: string;
+  finished_at: string | null;
+  started_by_name: string | null;
+  summary: AccuracySummary | null;
+  error: string;
+  documents_done: number;
+}
+
+export interface AccuracyRun extends AccuracyRunBrief {
+  results: AccuracyResult[];
+}
+
+export interface AccuracyCase {
+  key: string;
+  title: string;
+  control: boolean;
+  text: string;
+  planted: { key: string; what: string; citation: string; regulation: string }[];
+}
+
+export interface AccuracyOverview {
+  set: { version: string; documents: number; planted: number; controls: number; cases: AccuracyCase[] };
+  limits: string;
+  model: string;
+  library_loaded: boolean;
+  running: AccuracyRunBrief | null;
+  latest: AccuracyRun | null;
+  history: AccuracyRunBrief[];
 }

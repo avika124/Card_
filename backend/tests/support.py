@@ -198,7 +198,9 @@ class FakeLLM:
         if not isinstance(system, str):
             system = " ".join(block.get("text", "") for block in system)
         is_conflict = "PRIOR communications" in system
-        text = self.raw if self.raw is not None else json.dumps(self.conflict if is_conflict else self.compliance)
+        # `compliance` may be a function of the request, for tests that need a different reply per document.
+        compliance = self.compliance(kwargs) if callable(self.compliance) else self.compliance
+        text = self.raw if self.raw is not None else json.dumps(self.conflict if is_conflict else compliance)
         return SimpleNamespace(
             content=[SimpleNamespace(type="text", text=text)],
             stop_reason=self.stop_reason,

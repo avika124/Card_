@@ -471,4 +471,23 @@ sso_logins = Table(
     Column("user_id", String(64)),
     Column("exchange_hash", String(64), index=True),    # hash of the one-time code handed to the web app
     Column("exchanged_at", UTCDateTime),
+    Column("browser_hash", String(64)),                 # hash of a value only the browser that started it holds
+)
+
+# ── Accuracy check ──────────────────────────────────────────────────────────
+
+# One run of the labelled test documents through the analysis, and what it scored.
+accuracy_runs = Table(
+    "accuracy_runs", metadata,
+    _id(), _org(),
+    Column("started_by", String(64), ForeignKey("users.id"), nullable=False),
+    Column("status", String(16), nullable=False, server_default="running"),   # running | done | failed
+    Column("set_version", String(32), nullable=False),
+    Column("model", String(100), nullable=False),
+    Column("library_loaded", Boolean, nullable=False, server_default=text("false")),
+    Column("started_at", UTCDateTime, nullable=False, index=True),
+    Column("finished_at", UTCDateTime),
+    Column("summary", JSON),
+    Column("results", JSON, nullable=False),            # one entry per document, added as each finishes
+    Column("error", Text, nullable=False, server_default=""),
 )

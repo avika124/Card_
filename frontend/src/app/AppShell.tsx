@@ -6,13 +6,14 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { PageLoading } from "@/components/ui/feedback";
 import { Avatar } from "@/components/ui/layout";
-import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { useReturnFocus } from "@/components/ui/use-return-focus";
 import { NotificationsMenu } from "@/features/notifications/NotificationsMenu";
 import { useAnalytics } from "@/features/submissions/api";
 import { useAuth, useUser } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { ROLE_LABEL } from "@/lib/format";
+import { getTextSize, setTextSize, TEXT_SIZES, type TextSize } from "@/lib/text-size";
 
 import { Brand } from "./Brand";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -37,6 +38,7 @@ function UserMenu() {
   const user = useUser();
   const { signOut } = useAuth();
   const navigate = useNavigate();
+  const [textSize, setSize] = useState<TextSize>(getTextSize);
   return (
     <Menu>
       <MenuTrigger asChild>
@@ -55,6 +57,23 @@ function UserMenu() {
             {ROLE_LABEL[user.role]} · {user.company}
           </p>
         </MenuLabel>
+        <MenuSeparator />
+        <MenuLabel className="pb-0.5 text-2xs font-semibold text-ink-3">Text size</MenuLabel>
+        <MenuRadioGroup
+          aria-label="Text size"
+          value={textSize}
+          onValueChange={(value) => {
+            setTextSize(value as TextSize);
+            setSize(value as TextSize);
+          }}
+        >
+          {TEXT_SIZES.map((size) => (
+            // Stays open so the reader can see the change and try another.
+            <MenuRadioItem key={size.value} value={size.value} onSelect={(event) => event.preventDefault()}>
+              {size.label}
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
         <MenuSeparator />
         <MenuItem icon={KeyRound} onSelect={() => navigate("/change-password")}>
           Change password

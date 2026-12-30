@@ -96,7 +96,7 @@ function Block({ block, canEdit, onAdd, onRemove }: { block: TemplateBlock; canE
           <ul className="space-y-3">
             {block.variants.map((variant) => (
               <li key={variant.key}>
-                <p className="font-serif text-base leading-relaxed text-ink">{variant.text}</p>
+                <p className="font-serif text-base leading-relaxed wrap-anywhere text-ink">{variant.text}</p>
                 <p className="mt-0.5 text-xs text-ink-3">
                   {block.variants.length > 1 ? `${variant.label}. ` : ""}
                   {usage(variant.usage)}
@@ -105,7 +105,7 @@ function Block({ block, canEdit, onAdd, onRemove }: { block: TemplateBlock; canE
             ))}
             {block.house_wordings.map((wording) => (
               <li key={wording.id}>
-                <p className="font-serif text-base leading-relaxed text-ink">{wording.text}</p>
+                <p className="font-serif text-base leading-relaxed wrap-anywhere text-ink">{wording.text}</p>
                 <p className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-xs text-ink-3">
                   <span>
                     Your wording, added {formatDate(wording.created_at)}

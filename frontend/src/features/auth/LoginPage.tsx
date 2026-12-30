@@ -7,6 +7,7 @@ import { Field, Input } from "@/components/ui/field";
 import { api } from "@/lib/api/client";
 import { useAuth } from "@/lib/auth";
 import { browser } from "@/lib/browser";
+import { newBrowserKey } from "@/lib/sso-key";
 
 import { AuthLayout } from "./AuthLayout";
 import { PasswordInput } from "./PasswordInput";
@@ -51,7 +52,7 @@ export default function LoginPage() {
     }
     setLeaving(true);
     try {
-      const { url } = await api.post<{ url: string }>("/auth/sso/start", { email: email.trim() });
+      const { url } = await api.post<{ url: string }>("/auth/sso/start", { email: email.trim(), browser_key_hash: await newBrowserKey() });
       browser.goTo(url);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not start company sign-in.");

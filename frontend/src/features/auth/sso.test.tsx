@@ -18,7 +18,9 @@ describe("Company sign-in from the sign-in page", () => {
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: " pat@bank.example " } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in with your company account" }));
     await waitFor(() => expect(goTo).toHaveBeenCalledWith("https://login.bank.example/authorize?state=abc"));
-    expect(calls[0]?.body).toEqual({ email: "pat@bank.example" });
+    // Only the hash of the value this tab keeps is sent; the value itself stays here until the sign-in returns.
+    expect(calls[0]?.body).toEqual({ email: "pat@bank.example", browser_key_hash: expect.stringMatching(/^[0-9a-f]{64}$/) });
+    expect(window.sessionStorage.getItem("complyline.ssoKey")).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it("asks for the email first, and passes on the server's answer when there is no company sign-in", async () => {

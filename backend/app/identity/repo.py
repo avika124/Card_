@@ -107,6 +107,18 @@ def link_sso_subject(user_id: str, subject: str) -> None:
         conn.execute(update(users).where(users.c.id == user_id).values(sso_subject=subject))
 
 
+def unlink_sso(user_id: str) -> None:
+    """Forget which identity at the provider this account is tied to. The next company sign-in ties it again."""
+    with tx() as conn:
+        conn.execute(update(users).where(users.c.id == user_id).values(
+            sso_subject="", token_version=users.c.token_version + 1))
+
+
+def end_sessions(user_id: str) -> None:
+    with tx() as conn:
+        conn.execute(update(users).where(users.c.id == user_id).values(token_version=users.c.token_version + 1))
+
+
 def get_user_by_sso_subject(org_id: str, subject: str) -> Optional[dict]:
     with tx() as conn:
         return one_row(conn.execute(_USER.where(users.c.org_id == org_id, users.c.sso_subject == subject)))

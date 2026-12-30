@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { type ComponentProps, useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 
@@ -8,8 +8,28 @@ import { cn } from "@/lib/cn";
  * to the window. Anything left over scrolls sideways inside its own frame.
  */
 export function Table({ className, ...props }: ComponentProps<"table">) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+
+  // A frame that scrolls sideways has to be reachable by keyboard, or a keyboard user cannot see the
+  // columns off the edge. One that fits is left out of the tab order.
+  useEffect(() => {
+    const element = frame.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const measure = () => setScrolls(element.scrollWidth > element.clientWidth + 1);
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    if (element.firstElementChild) observer.observe(element.firstElementChild);
+    measure();
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className="@container relative overflow-x-auto">
+    <div
+      ref={frame}
+      className="@container relative overflow-x-auto"
+      {...(scrolls ? { tabIndex: 0, role: "group", "aria-label": "Table, scrolls sideways" } : {})}
+    >
       <table className={cn("w-full border-collapse text-left text-sm", className)} {...props} />
     </div>
   );

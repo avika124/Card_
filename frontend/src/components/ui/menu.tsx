@@ -47,6 +47,28 @@ export function MenuItem({ icon: Icon, destructive, className, children, ...prop
   );
 }
 
+/** A set of choices in a menu, one of which is on. */
+export const MenuRadioGroup = Radix.RadioGroup;
+
+export function MenuRadioItem({ className, children, ...props }: ComponentProps<typeof Radix.RadioItem>) {
+  return (
+    <Radix.RadioItem
+      className={cn(
+        "flex h-8 cursor-pointer items-center gap-2.5 px-3 text-sm text-ink-2 outline-none select-none data-[highlighted]:bg-neutral-100 data-[highlighted]:text-ink data-[state=checked]:font-semibold data-[state=checked]:text-ink",
+        className,
+      )}
+      {...props}
+    >
+      <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden>
+        <Radix.ItemIndicator>
+          <span className="block size-2 bg-brand-600" />
+        </Radix.ItemIndicator>
+      </span>
+      {children}
+    </Radix.RadioItem>
+  );
+}
+
 export function MenuLabel({ className, ...props }: ComponentProps<typeof Radix.Label>) {
   return <Radix.Label className={cn("px-3 py-2", className)} {...props} />;
 }

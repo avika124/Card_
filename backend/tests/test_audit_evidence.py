@@ -197,7 +197,7 @@ def test_the_evidence_pack_holds_the_log_the_people_and_the_settings(client, aut
     add_user("admin@other-bank.example", role="admin", company="Other Bank")
     files = _pack(client, auth(ADMIN))
     assert set(files) == {"README.txt", "audit-log.csv", "audit-log.jsonl", "audit-chain.json", "verify_audit_log.py",
-                          "access-review.csv", "security-settings.json", "library-sources.csv"}
+                          "access-review.csv", "security-settings.json", "library-sources.csv", "accuracy-check.json"}
     assert "Acme Financial" in files["README.txt"] and "intact" in files["README.txt"]
     chain = json.loads(files["audit-chain.json"])
     assert chain["intact"] and chain["head_hash"] in files["README.txt"]

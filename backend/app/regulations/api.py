@@ -126,6 +126,8 @@ def add_watch(body: RegWatchRequest, user: dict = Depends(require_reviewer)):
         url = check_url(body.url)
     except FetchError as error:
         raise HTTPException(400, f"That web address cannot be watched ({error.message}).")
+    if len(monitor.get_watches(user["org_id"])) >= monitor.MAX_WATCHES:
+        raise HTTPException(400, f"An organisation can watch up to {monitor.MAX_WATCHES} pages. Remove one first.")
     watch_id = monitor.add_watch(user["org_id"], body.regulation[:64], url, body.name.strip(), user["id"])
     log_action(user["id"], user["email"], "add_reg_watch", "reg_watch", watch_id, body.name)
     return {"id": watch_id}

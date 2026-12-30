@@ -13,7 +13,39 @@ it). Shapes match what revenue_optimizer_patch.py expects:
 """
 
 import re
+import time
 from typing import Optional
+
+# Same pattern syntax as the standard `re`, with two things it lacks: a time limit on a search, and
+# letting other requests run while a search is in progress. The patterns below are run over whole
+# documents that people upload, and several of them take time that grows with the square of the
+# document's length on text built for the purpose.
+import regex
+
+# How long reading the terms out of one document may take in total. A real disclosure takes
+# a few milliseconds.
+EXTRACTION_SECONDS = 3.0
+
+
+class ExtractionTimeout(Exception):
+    """The document could not be read within the time limit. Nothing was extracted."""
+
+
+class _Reader:
+    """Runs the patterns over one document against one shared deadline."""
+
+    def __init__(self, text: str):
+        self.text = text
+        self.deadline = time.monotonic() + EXTRACTION_SECONDS
+
+    def search(self, pattern: str, flags: int = 0):
+        left = self.deadline - time.monotonic()
+        if left <= 0:
+            raise ExtractionTimeout()
+        try:
+            return regex.search(pattern, self.text, flags, timeout=left, concurrent=True)
+        except TimeoutError:
+            raise ExtractionTimeout() from None
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Regulatory ceilings
@@ -114,17 +146,18 @@ BOOLEAN_PATTERNS = {
 
 
 def extract_terms(text: str) -> dict:
-    """Regex-extract pricing terms from offer/disclosure text."""
+    """Regex-extract pricing terms from offer/disclosure text. Raises ExtractionTimeout past the time limit."""
     out = {}
+    doc = _Reader(text)
 
     for key, pat in TERM_PATTERNS.items():
-        out[key] = _f(re.search(pat, text, re.I))
+        out[key] = _f(doc.search(pat, re.I))
 
     for key, pat in BOOLEAN_PATTERNS.items():
-        out[key] = bool(re.search(pat, text, re.I | re.S))
+        out[key] = bool(doc.search(pat, re.I | re.S))
 
     # Annual membership fee — "None" or a dollar amount
-    m = re.search(r"Annual Membership Fee\s*(None|\$[\d,]+)", text, re.I)
+    m = doc.search(r"Annual Membership Fee\s*(None|\$[\d,]+)", re.I)
     if m:
         out["annual_fee"] = 0.0 if m.group(1).lower() == "none" else _f(
             re.match(r"\$([\d,]+)", m.group(1))
@@ -134,13 +167,11 @@ def extract_terms(text: str) -> dict:
 
     # Penalty APR
     out["penalty_apr"] = None if out.get("penalty_apr_none") else _f(
-        re.search(r"Penalty APR\s*([\d.]+)%", text, re.I)
+        doc.search(r"Penalty APR\s*([\d.]+)%", re.I)
     )
 
     # Transaction-fee block: labels precede values, so read the values in order.
-    tx = re.search(
-        r"Transaction Fees(.{0,600}?)Penalty Fees", text, re.I | re.S
-    )
+    tx = doc.search(r"Transaction Fees(.{0,600}?)Penalty Fees", re.I | re.S)
     if tx:
         blk = tx.group(1)
         pcts = re.findall(r"(?:\$([\d.]+)\s*or\s*)?([\d.]+)%", blk)
@@ -152,7 +183,7 @@ def extract_terms(text: str) -> dict:
     out.setdefault("fx_fee_pct", out.get("foreign_transaction_fee"))
 
     # Penalty-fee block
-    pf = re.search(r"Penalty Fees(.{0,400}?)(?:Other Fees|$)", text, re.I | re.S)
+    pf = doc.search(r"Penalty Fees(.{0,400}?)(?:Other Fees|$)", re.I | re.S)
     if pf:
         blk = pf.group(1)
         amounts = re.findall(r"\$(\d+)|(\bNone\b)", blk)

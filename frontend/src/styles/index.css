@@ -138,6 +138,14 @@
     text-rendering: optimizeLegibility;
   }
 
+  /* The reader's text size (account menu). Sizes are in rem, so everything scales together. */
+  html[data-text-size="large"] {
+    font-size: 112.5%;
+  }
+  html[data-text-size="larger"] {
+    font-size: 125%;
+  }
+
   body {
     background: var(--color-canvas);
     color: var(--color-ink);

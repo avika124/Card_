@@ -73,6 +73,8 @@ class Settings:
     app_base_url: str
     public_api_url: str             # where browsers reach this API; single sign-on returns here
     tenant_isolation: str           # on | off: whether transactions are bound to one organisation in the database
+    second_person_review: bool      # a reviewer cannot decide a document they submitted themselves
+    client_ip_header: str           # optional: a header the hosting edge overwrites with the caller's address
     database_role: str              # optional Postgres role to act as, when the connecting user bypasses row security
     sso_allow_insecure_issuer: bool # development only: an identity provider on http://localhost
     slack_webhook_url: str
@@ -173,6 +175,8 @@ def load_settings() -> Settings:
         app_base_url=(os.environ.get("APP_BASE_URL") or (origins[0] if origins else "http://localhost:5173")).rstrip("/"),
         public_api_url=public_api_url,
         tenant_isolation=tenant_isolation,
+        second_person_review=_flag("SECOND_PERSON_REVIEW", default=False),
+        client_ip_header=(os.environ.get("CLIENT_IP_HEADER") or "").strip().lower()[:64],
         database_role=database_role,
         sso_allow_insecure_issuer=_flag("SSO_ALLOW_INSECURE_ISSUER", default=False) and not production,
         slack_webhook_url=(os.environ.get("SLACK_WEBHOOK_URL") or "").strip(),

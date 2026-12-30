@@ -10,20 +10,20 @@ describe("navigationFor", () => {
     expect(pages("submitter", "Market")).toEqual(["Industry pricing", "Industry wording"]);
   });
   it("adds review, reports, the pricing check and the audit log for reviewers, but not settings", () => {
-    expect(labels("compliance")).toEqual(["Home", "Review", "Submissions", "Offers", "Market", "Library", "Reports", "Audit log"]);
+    expect(labels("compliance")).toEqual(["Home", "Review", "Submissions", "Offers", "Market", "Library", "Reports", "Records"]);
     expect(pages("compliance", "Market")).toEqual(["Industry pricing", "Industry wording", "Pricing check"]);
   });
   it("gives administrators settings", () => {
     expect(labels("admin")).toContain("Settings");
-    expect(labels("admin")).not.toContain("Audit log");
+    expect(labels("admin")).not.toContain("Records");
   });
 });
 
 describe("tabsFor", () => {
   const settings = (role: RoleName) => tabsFor(SETTINGS_TABS, role).map((tab) => tab.label);
   it("gives administrators every settings page and other reviewers only the audit log", () => {
-    expect(settings("admin")).toEqual(["People", "Organisation", "Sign-in and security", "Market sources", "System status", "Audit log"]);
-    expect(settings("legal")).toEqual(["Audit log"]);
+    expect(settings("admin")).toEqual(["People", "Organisation", "Sign-in and security", "Market sources", "System status", "Audit log", "Accuracy check"]);
+    expect(settings("legal")).toEqual(["Audit log", "Accuracy check"]);
     expect(settings("submitter")).toEqual([]);
   });
 });
@@ -46,7 +46,8 @@ describe("locate", () => {
     expect(locate("/offers/abc", "submitter")).toEqual({ group: "Offers", label: "Offer builder" });
     expect(locate("/offers/template", "submitter")).toEqual({ group: "Offers", label: "Offer template" });
     expect(locate("/library/monitor", "submitter")).toEqual({ group: "Library", label: "Regulator monitor" });
-    expect(locate("/settings/audit-log", "legal")).toEqual({ group: null, label: "Audit log" });
+    expect(locate("/settings/audit-log", "legal")).toEqual({ group: "Records", label: "Audit log" });
+    expect(locate("/settings/accuracy", "admin")).toEqual({ group: "Settings", label: "Accuracy check" });
   });
   it("returns nothing for an address outside the bar", () => {
     expect(locate("/nowhere", "admin")).toBeNull();

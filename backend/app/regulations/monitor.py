@@ -22,6 +22,8 @@ from backend.app.platform.schema import reg_watches, users
 log = logging.getLogger("complyline.regulations")
 
 POLITE_DELAY_SECONDS = 1.5
+MAX_WATCHES = 40                 # per organisation
+ORG_BUDGET_SECONDS = 600         # how long one organisation's pages may take in a shared run
 
 HEADERS = {"User-Agent": "Mozilla/5.0 ComplianceMonitorBot/3.0"}
 
@@ -230,7 +232,15 @@ def run_once(org_id: Optional[str] = None) -> dict:
         elif replace_retired_watches(org):
             log.info("moved standard regulatory watches to their current pages", extra={"org_id": org})
         watches = get_watches(org)
-        for watch in watches:
+        started = time.monotonic()
+        for position, watch in enumerate(watches):
+            # Every organisation shares this run. One whose pages are slow gives up its own turn,
+            # not everyone else's.
+            if not org_id and time.monotonic() - started > ORG_BUDGET_SECONDS:
+                log.warning("regulatory check ran out of time for an organisation",
+                            extra={"org_id": org, "not_checked": len(watches) - position})
+                results["errors"] += len(watches) - position
+                break
             try:
                 status = check_watch(watch)
             except Exception:

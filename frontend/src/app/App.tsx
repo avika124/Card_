@@ -39,6 +39,7 @@ const AuditLogPage = lazy(() => import("@/features/admin/AuditLogPage"));
 const UsersPage = lazy(() => import("@/features/admin/UsersPage"));
 const SettingsPage = lazy(() => import("@/features/admin/SettingsPage"));
 const SystemPage = lazy(() => import("@/features/admin/SystemPage"));
+const AccuracyPage = lazy(() => import("@/features/admin/AccuracyPage"));
 const SecurityPage = lazy(() => import("@/features/admin/SecurityPage"));
 const SsoReturnPage = lazy(() => import("@/features/auth/SsoReturnPage"));
 
@@ -86,6 +87,7 @@ export default function App() {
                     <Route path="market-sources" element={<ProtectedRoute roles={ADMIN}><SourcesPage /></ProtectedRoute>} />
                     <Route path="system" element={<ProtectedRoute roles={ADMIN}><SystemPage /></ProtectedRoute>} />
                     <Route path="audit-log" element={<AuditLogPage />} />
+                    <Route path="accuracy" element={<AccuracyPage />} />
                   </Route>
 
                   {/* Earlier addresses keep working. */}

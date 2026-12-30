@@ -30,10 +30,13 @@ class SetActiveRequest(BaseModel):
 
 class SSOStartRequest(BaseModel):
     email: str = Field(max_length=320)
+    # SHA-256 (hex) of a random value the browser keeps to itself until the sign-in comes back.
+    browser_key_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class SSOExchangeRequest(BaseModel):
     code: str = Field(max_length=200)
+    browser_key: str = Field(min_length=16, max_length=200)
 
 
 class SSOConnectionRequest(BaseModel):

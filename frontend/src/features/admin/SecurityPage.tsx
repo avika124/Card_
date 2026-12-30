@@ -81,6 +81,12 @@ export default function SecurityPage() {
               },
               { label: "Other organisations", value: separation.enforced ? separation.detail : "Every request is limited to your organisation by the application." },
               {
+                label: "Decisions",
+                value: settings.review?.second_person_required
+                  ? "A reviewer cannot decide a document they submitted themselves. Nothing can be decided before its analysis has finished."
+                  : "A reviewer may decide a document they submitted themselves; the audit log marks it. Nothing can be decided before its analysis has finished.",
+              },
+              {
                 label: "Audit log",
                 value: chain.intact
                   ? `${plural(chain.sealed_entries, "sealed entry", "sealed entries")}, none changed or missing. Entries cannot be edited or removed.`

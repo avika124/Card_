@@ -107,7 +107,7 @@ CONFLICT_SCHEMA = _object({
 _RISK_ORDER = {"high": 3, "medium": 2, "low": 1, "pass": 0, "none": 0}
 
 
-def check_compliance(org_id: str, text: str, reg_ids: list) -> dict:
+def check_compliance(org_id: str, text: str, reg_ids: list, purpose: str = "compliance_check") -> dict:
     context = ""
     has_reference_text = kb.stats(org_id)["total_chunks"] > 0
     if has_reference_text:
@@ -117,7 +117,7 @@ def check_compliance(org_id: str, text: str, reg_ids: list) -> dict:
             log.exception("could not retrieve regulatory context")
     system = COMPLIANCE_SYSTEM.format(
         context=f"\n\nCheck against:\n{describe(reg_ids)}" + (f"\n{context}" if context else ""))
-    result = llm.complete_json(purpose="compliance_check", system=system, user=f"Analyze:\n---\n{text}\n---",
+    result = llm.complete_json(purpose=purpose, system=system, user=f"Analyze:\n---\n{text}\n---",
                                schema=COMPLIANCE_SCHEMA, org_id=org_id)
     result.setdefault("findings", [])
     result["rag_enhanced"] = has_reference_text
